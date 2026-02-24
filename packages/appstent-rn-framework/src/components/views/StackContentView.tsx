@@ -4,6 +4,7 @@ import { ViewContent } from '../../ViewContent';
 import { AppstentView } from '../AppstentView';
 import { CustomContentDataProvider } from '../../providers/CustomContentDataProvider';
 import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
+import { Text } from 'react-native';
 
 export enum StackDirection {
     X = 'x',
@@ -22,19 +23,20 @@ export const StackContentView: React.FC<StackContentViewProps> = ({
     direction,
     dataProvider
 }) => {
-    const views = viewContent.get<Array<any>>('views') || [];
+    const viewDescriptors = viewContent.get<Array<any>>('views') || [];
     const alignment = viewContent.get<string>('alignment') || '';
     const scrollable = viewContent.get<boolean>('scrollable') || false;
 
-    if (views.length === 0) {
+    if (viewDescriptors.length === 0) {
+        console.log('StackContentView: No views to render');
         return null;
     }
 
     const renderViews = () => {
-        return views.map((view, index) => (
+        return viewDescriptors.map((viewDescriptor, index) => (
             <AppstentView
                 key={index}
-                viewContent={view}
+                viewContent={ViewContent.fromDescriptor(viewDescriptor)}
                 customDataProvider={dataProvider}
             />
         ));
@@ -85,11 +87,14 @@ export const StackContentView: React.FC<StackContentViewProps> = ({
 const styles = StyleSheet.create({
     horizontalStack: {
         flexDirection: 'row',
+        flex: 1
     },
     verticalStack: {
         flexDirection: 'column',
+        flex: 1
     },
     zStack: {
         position: 'relative',
+        flex: 1
     },
 });

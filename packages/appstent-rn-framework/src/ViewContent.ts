@@ -23,6 +23,19 @@ export class ViewContent {
         this.loadContent(contentId);
     }
 
+    /**
+     * Create a ViewContent instance from a descriptor object (for inline/nested views)
+     * @param descriptor The view descriptor object
+     * @returns A ViewContent instance with isLoaded = true
+     */
+    static fromDescriptor(descriptor: ViewDescriptor): ViewContent {
+        const instance = Object.create(ViewContent.prototype) as ViewContent;
+        instance.viewDescriptor = descriptor || {};
+        instance.isLoaded = true;
+        instance.cacheStatus = CacheStatus.CACHED;
+        instance.cache = ViewContentCache.getInstance();
+        return instance;
+    }
 
     public get type(): string {
         return this.viewDescriptor.type || '';

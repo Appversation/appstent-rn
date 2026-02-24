@@ -25,10 +25,10 @@ interface AppstentViewProps {
     tapHandler?: (data: any) => void;
 }
 
-export const AppstentView: React.FC<AppstentViewProps> = ({ 
-    viewContent, 
+export const AppstentView: React.FC<AppstentViewProps> = ({
+    viewContent,
     customDataProvider,
-    tapHandler 
+    tapHandler
 }) => {
     if (!viewContent.isLoaded) {
         return null;
@@ -36,6 +36,7 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
 
     const objectTypeStr = viewContent.type;
     if (!objectTypeStr || !isVisible(viewContent)) {
+        console.log('AppstentView: No type or not visible, skipping render');
         return null;
     }
 
@@ -45,6 +46,8 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
         }
     };
 
+    console.log('Rendering View with content:', viewContent);
+
     const renderView = () => {
         switch (objectTypeStr) {
             case 'divider':
@@ -52,7 +55,6 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
             case 'spacer':
                 return <SpacerView viewContent={viewContent} />;
             case 'text':
-                return <Text>Test content for TextView</Text>;
                 return <TextView viewContent={viewContent} />;
             case 'link':
                 return <LinkView viewContent={viewContent} />;
@@ -73,23 +75,22 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
             case 'grid':
                 return <GridContentView viewContent={viewContent} />;
             case 'hStack':
-                return <StackContentView 
-                    viewContent={viewContent} 
-                    direction={StackDirection.X} 
-                    dataProvider={customDataProvider} 
+                return <StackContentView
+                    viewContent={viewContent}
+                    direction={StackDirection.X}
+                    dataProvider={customDataProvider}
                 />;
             case 'vStack':
-                return <Text>Test content for vStack</Text>;
-                return <StackContentView 
-                    viewContent={viewContent} 
-                    direction={StackDirection.Y} 
-                    dataProvider={customDataProvider} 
+                return <StackContentView
+                    viewContent={viewContent}
+                    direction={StackDirection.Y}
+                    dataProvider={customDataProvider}
                 />;
             case 'zStack':
-                return <StackContentView 
-                    viewContent={viewContent} 
-                    direction={StackDirection.Z} 
-                    dataProvider={customDataProvider} 
+                return <StackContentView
+                    viewContent={viewContent}
+                    direction={StackDirection.Z}
+                    dataProvider={customDataProvider}
                 />;
             case 'disclosureGroup':
                 return <DisclosureGroupContentView viewContent={viewContent} />;
@@ -112,11 +113,11 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     }
 
     return (
-        <View 
+        <View
             style={styles.container}
             onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
         >
-            
+
             {view}
         </View>
     );
@@ -165,8 +166,8 @@ const isVisible = (viewContent: ViewContent): boolean => {
                 const startTimeInMinutes = startHour * 60 + startMinute;
                 const endTimeInMinutes = endHour * 60 + endMinute;
 
-                visibility = visibility && 
-                    currentTimeInMinutes >= startTimeInMinutes && 
+                visibility = visibility &&
+                    currentTimeInMinutes >= startTimeInMinutes &&
                     currentTimeInMinutes <= endTimeInMinutes;
                 break;
 
