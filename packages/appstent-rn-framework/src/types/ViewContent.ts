@@ -16,8 +16,24 @@ export enum CacheStatus {
 }
 
 export interface ViewContentConfig {
-    deploymentStage: string;
     apiKey: string;
+    deploymentStage?: string;
+    contentEnvironment?: string;
     basePath?: string;
 }
 
+export interface ViewContentRequestErrorDetails {
+    status: number;
+    statusText?: string;
+    body?: string;
+    message?: string;
+    contentEnvironment: string;
+    url: string;
+}
+
+export interface ContentEnvironmentValidationResult {
+    contentEnvironment: string;
+    isValid: boolean;
+    status?: number;
+    message?: string;
+}
