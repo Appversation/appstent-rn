@@ -48,6 +48,8 @@ yarn start
 
 ## Development
 
+See the [SDK parity review and implementation handoff](docs/sdk-parity-review.md) for the ViewContent contract gaps and follow-up tasks.
+
 ### Working with the Library
 
 The core library is located in `packages/appstent-rn-framework`. To make changes:
@@ -76,4 +78,4 @@ yarn test
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details. 
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
