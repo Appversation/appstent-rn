@@ -16,10 +16,10 @@ const useViewContent = (contentId) => {
         setIsLoading(true);
         console.log('Initializing ViewContent with ID:', contentId);
         
-        // Configure ViewContent with your API key and deployment stage
+        // Configure ViewContent with your API key and content environment
         ViewContent.configure({
           apiKey: 'GOMBHgTGLD4tz8OzwuDY71anlPpIGIb88gvUCb60',
-          deploymentStage: 'demo',
+          contentEnvironment: 'prod',
         });
 
         // Create a new ViewContent instance with your content ID
@@ -80,7 +80,7 @@ const useViewContent = (contentId) => {
 
 export default function App() {
   console.log('App component rendering');
-  const { viewContent, isLoading, error } = useViewContent('images/remote');
+  const { viewContent, isLoading, error } = useViewContent('Hello');
 
   const handleTap = (data) => {
     console.log('Tapped:', data);

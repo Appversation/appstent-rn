@@ -8,6 +8,12 @@ import {
 
 import { ViewContentCache } from "./cache/ViewContentCache";
 
+enum DeploymentStage {
+    Demo = 'demo',
+    Staging = 'staging',
+    Prod = 'prod'
+}
+
 export class ViewContentRequestError extends Error {
     readonly status: number;
     readonly statusText?: string;
@@ -37,6 +43,7 @@ export class ViewContent {
     private viewDescriptor: ViewDescriptor;
     private cache: ViewContentCache;
     private static basePath: string;
+    private static readonly platformDeploymentStage: DeploymentStage = DeploymentStage.Prod;
 
     public isLoaded: boolean = false;
     public cacheStatus: CacheStatus = CacheStatus.NONE;
@@ -48,7 +55,7 @@ export class ViewContent {
             contentEnvironment: this.normalizeContentEnvironment(config.contentEnvironment)
         };
         this.basePath = config.basePath || 
-            `https://9ikqzu1k56.execute-api.us-east-2.amazonaws.com/${config.deploymentStage || 'prod'}/content/`;
+            `https://9ikqzu1k56.execute-api.us-east-2.amazonaws.com/${this.platformDeploymentStage}/content/`;
     }
 
     static async validateContentEnvironment(contentEnvironment?: string): Promise<ContentEnvironmentValidationResult> {

@@ -17,7 +17,6 @@ export enum CacheStatus {
 
 export interface ViewContentConfig {
     apiKey: string;
-    deploymentStage?: string;
     contentEnvironment?: string;
     basePath?: string;
 }
