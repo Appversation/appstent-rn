@@ -10,7 +10,7 @@ export const TextView: React.FC<TextViewProps> = ({ viewContent }) => {
     const text = viewContent.get<string>('text');
     const fontSize = viewContent.get<number>('fontSize') || 16;
     const color = viewContent.get<string>('color') || '#000000';
-    const textAlign = viewContent.get<string>('textAlign') || 'left' as 'auto' | 'center' | 'left' | 'right' | 'justify';
+    const textAlign = viewContent.get<'auto' | 'center' | 'left' | 'right' | 'justify'>('textAlign') || 'left';
 
     if (!text) {
         return null;

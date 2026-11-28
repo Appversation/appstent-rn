@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+package-lock.json
 .pnp/
 .pnp.js
 
@@ -7,6 +8,7 @@ node_modules/
 coverage/
 
 # Production
+.build/
 build/
 dist/
 
@@ -51,4 +53,4 @@ web-build/
 .pnp.*
 
 # TypeScript
-*.tsbuildinfo 
+*.tsbuildinfo

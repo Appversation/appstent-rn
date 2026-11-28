@@ -11,11 +11,14 @@
     "ios": "yarn workspace example ios"
   },
   "resolutions": {
-    "react": "19.0.0",
-    "react-native": "0.79.6"
+    "react": "19.1.0",
+    "react-native": "0.81.5"
   },
   "devDependencies": {
     "@babel/core": "^7.8.0",
     "@babel/preset-env": "^7.1.6"
+  },
+  "dependencies": {
+    "expo": "^54.0.33"
   }
 }

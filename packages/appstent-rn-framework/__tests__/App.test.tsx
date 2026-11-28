@@ -1,13 +1,16 @@
-/**
- * @format
- */
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
 
-import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
-import App from '../App';
+import { ViewContent } from '../src/ViewContent';
 
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
+test('creates loaded view content from inline descriptors', () => {
+  const content = ViewContent.fromDescriptor({
+    type: 'text',
+    text: 'Hello'
   });
+
+  expect(content.isLoaded).toBe(true);
+  expect(content.type).toBe('text');
+  expect(content.get<string>('text')).toBe('Hello');
 });
