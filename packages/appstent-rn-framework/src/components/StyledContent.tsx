@@ -1,19 +1,51 @@
 import React, { useContext, useState } from 'react';
-import { Platform, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
 import type { ViewContent } from '../ViewContent';
 import { isDescriptor } from '../ViewDescriptor';
 import type { ViewDescriptor } from '../types/ViewContent';
 import { ContentAppearanceContext, useContentStyle } from '../providers/ContentStyleContext';
+import { useEntranceMotion } from './EntranceMotion';
 import { alignmentStyles, ContentFrameContext, ContentLayoutContext, contentFrame } from './ContentLayout';
 
 interface StyledContentProps {
     content: ViewContent;
     children: React.ReactNode;
-    onTouchEnd?: ViewProps['onTouchEnd'];
+    onPress?: () => void;
+    accessibility: ViewProps;
+    independentAccessibility: boolean;
+    enabled: boolean;
     renderOverlay: (overlay: ViewDescriptor) => React.ReactNode;
 }
 
-export function StyledContent({ content, children, onTouchEnd, renderOverlay }: StyledContentProps) {
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+export function StyledContent({
+    content, children, onPress, accessibility, independentAccessibility, enabled, renderOverlay,
+}: StyledContentProps) {
+    const motion = useEntranceMotion(content);
+    const Surface = onPress
+        ? (motion ? AnimatedPressable : Pressable)
+        : (motion ? Animated.View : View);
+    const interaction = {
+        ...(independentAccessibility ? {
+            accessible: false, focusable: false, importantForAccessibility: 'no' as const, testID: accessibility.testID,
+        } : accessibility),
+        onPress,
+        // A disabled descriptor cannot capture its ancestor's press or activate native descendants.
+        pointerEvents: !enabled || (!onPress && content.type === 'image' && accessibility.accessibilityElementsHidden)
+            ? 'none' as const : undefined,
+    };
+    // A focusable native parent can swallow accessible descendants. Give a
+    // container its own sibling accessibility element while retaining hit testing.
+    const semanticElement = independentAccessibility ? (
+        <View {...accessibility} testID={undefined} pointerEvents="none"
+            onAccessibilityTap={onPress} accessibilityActions={onPress ? [{ name: 'activate' }] : undefined}
+            onAccessibilityAction={onPress ? event => {
+                if (event.nativeEvent.actionName === 'activate') onPress();
+            } : undefined}
+            style={StyleSheet.absoluteFill}
+        />
+    ) : null;
     const style = useContentStyle();
     const proposal = useContext(ContentLayoutContext);
     const inheritedAppearance = useContext(ContentAppearanceContext);
@@ -82,11 +114,12 @@ export function StyledContent({ content, children, onTouchEnd, renderOverlay }: 
 
     const boundedCircle = circle && frameWidth != null && frameHeight != null;
     const diameter = circleBounds && Math.min(circleBounds.width, circleBounds.height);
-    if (!boundedCircle && !borderColor && !isDescriptor(overlay) && !filter && !shadowStyle) {
+    if (!boundedCircle && !borderColor && !isDescriptor(overlay) && !filter && !shadowStyle && !(motion?.transform && transform)) {
         return (
-            <View style={[frame, alignment, { padding }, paint, { transform }]} onTouchEnd={onTouchEnd}>
+            <Surface {...interaction} style={[frame, alignment, { padding }, paint, { transform }, motion]}>
+                {semanticElement}
                 {layout}
-            </View>
+            </Surface>
         );
     }
 
@@ -126,15 +159,16 @@ export function StyledContent({ content, children, onTouchEnd, renderOverlay }: 
 
     // The decoration shares the frame. The overlay stays outside the clip, transform and effects.
     return (
-        <View
-            style={frame}
-            onTouchEnd={onTouchEnd}
+        <Surface
+            {...interaction}
+            style={[frame, motion]}
             onLayout={boundedCircle ? ({ nativeEvent }) => {
                 const { width, height } = nativeEvent.layout;
                 setCircleBounds(current => current?.width === width && current.height === height
                     ? current : { width, height });
             } : undefined}
         >
+            {semanticElement}
             <View style={[styles.surface, { transform }, shadowStyle]}>
                 {filter ? <View style={[styles.surface, { filter }]}>{painted}</View> : painted}
             </View>
@@ -145,7 +179,7 @@ export function StyledContent({ content, children, onTouchEnd, renderOverlay }: 
                     </ContentLayoutContext.Provider>
                 </View>
             )}
-        </View>
+        </Surface>
     );
 }
 

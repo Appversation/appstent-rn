@@ -161,6 +161,11 @@ export class ViewContent {
         return new ViewContent(isDescriptor(descriptor) ? descriptor : {});
     }
 
+    /** Read the complete decoded descriptor, including custom payload fields. */
+    get descriptor(): Readonly<ViewDescriptor> {
+        return this.viewDescriptor;
+    }
+
     /** Apply presentation overrides to a copy of the resolved document. */
     withIncludeOverrides(wrapper: ViewContent): ViewContent {
         const overrides = Object.entries(wrapper.viewDescriptor).filter(([key]) => {

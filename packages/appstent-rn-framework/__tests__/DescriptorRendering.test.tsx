@@ -16,27 +16,26 @@ jest.mock('react-native-linear-gradient', () => 'LinearGradient');
 jest.mock('react-native-video', () => 'Video');
 jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 
-const mockNavigate = jest.fn();
+const mockDispatch = jest.fn();
 jest.mock('@react-navigation/native', () => ({
     NavigationContainer: ({ children }: React.PropsWithChildren) => children,
     NavigationContainerRefContext: require('react').createContext(undefined),
-    useNavigation: () => ({ navigate: mockNavigate }),
+    NavigationContext: require('react').createContext({ dispatch: (action: unknown) => mockDispatch(action) }),
+    StackActions: { push: (name: string, params: unknown) => ({ name, params }) },
 }));
 
 // Exercise the SDK's screen, icon and toolbar render callbacks without mounting native navigation.
 function mockCreateNavigator() {
     return {
-        Navigator: ({ children, screenOptions }: any) => (
-            <>{screenOptions?.headerRight?.()}{children}</>
-        ),
-        Screen: ({ children, options }: any) => (
-            <>{options?.tabBarIcon?.()}{children()}</>
+        Navigator: ({ children }: React.PropsWithChildren) => children,
+        Screen: ({ name, children, options }: any) => name === 'AppstentDestination' ? null : (
+            <>{options?.headerRight?.()}{options?.tabBarIcon?.()}{children()}</>
         ),
     };
 }
 
 jest.mock('@react-navigation/bottom-tabs', () => ({ createBottomTabNavigator: mockCreateNavigator }));
-jest.mock('@react-navigation/material-top-tabs', () => ({ createMaterialTopTabNavigator: mockCreateNavigator }));
+jest.mock('react-native-pager-view', () => require('react-native').View);
 jest.mock('@react-navigation/native-stack', () => ({ createNativeStackNavigator: mockCreateNavigator }));
 
 let renderer: ReactTestRenderer;
@@ -54,7 +53,7 @@ afterEach(() => {
     if (renderer) act(() => renderer.unmount());
     globalThis.fetch = originalFetch;
     jest.restoreAllMocks();
-    mockNavigate.mockClear();
+    mockDispatch.mockClear();
 });
 
 test('renders raw shared schema-parity content, disclosure children and open menu items', () => {
@@ -126,7 +125,7 @@ test.each(['ios', 'android'] as const)('resolves nested %s overrides across cont
     expect(list.props.keyExtractor(row, 0)).toBe('row');
     const trigger = renderer.root.findByType(TouchableOpacity);
     act(() => trigger.props.onPress());
-    expect(mockNavigate).toHaveBeenCalledWith('details');
+    expect(mockDispatch).toHaveBeenCalledWith(expect.objectContaining({ params: expect.objectContaining({ route: 'details' }) }));
 });
 
 test('keeps authored child identity when a stack is reordered', () => {
@@ -238,11 +237,10 @@ test('loads the shared include fixture in the root document scope and applies th
     expect(result.get('tapHandlerName')).toBe('includedAction');
     expect(renderedText()).toEqual(['Wrapper override']);
     expect(StyleSheet.flatten(renderer.root.findByType(Text).props.style).color).toBe('#C0392B');
-    const touchHandlers = renderer.root.findAll(node => typeof node.props.onTouchEnd === 'function');
-    // The native wrapper and its host node share the same handler.
-    const distinctHandlers = new Set(touchHandlers.map(node => node.props.onTouchEnd));
-    expect(distinctHandlers.size).toBe(1);
-    act(() => distinctHandlers.forEach(handler => handler()));
+    const presses = new Set(renderer.root.findAll(node => typeof node.props.onPress === 'function')
+        .map(node => node.props.onPress));
+    expect(presses.size).toBe(1);
+    act(() => presses.forEach(press => press()));
     expect(tapHandler).toHaveBeenCalledTimes(1);
     expect(tapHandler).toHaveBeenCalledWith({ value: 'base' });
 });

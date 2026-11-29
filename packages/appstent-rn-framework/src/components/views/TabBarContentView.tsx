@@ -1,133 +1,185 @@
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
-import { ViewContent } from '../../ViewContent';
+import PagerView from 'react-native-pager-view';
+import type { ViewContent } from '../../ViewContent';
 import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
+import { useContentInteraction } from '../../providers/ContentInteractionContext';
+import { useContentStyle } from '../../providers/ContentStyleContext';
 import { AppstentView } from '../AppstentView';
 import { ContentNavigator } from '../ContentNavigator';
+import { useReducedMotion } from '../EntranceMotion';
 
 interface TabBarContentViewProps {
     viewContent: ViewContent;
 }
 
+interface ContentTab {
+    key: string;
+    title: string;
+    content?: ViewDescriptor;
+    icon?: ViewDescriptor;
+}
+
 const Tab = createBottomTabNavigator();
-const MaterialTopTab = createMaterialTopTabNavigator();
+const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
 
-export const TabBarContentView: React.FC<TabBarContentViewProps> = props => (
-    <ContentNavigator><TabBarRoutes {...props} /></ContentNavigator>
-);
+export const TabBarContentView: React.FC<TabBarContentViewProps> = ({ viewContent }) => {
+    const { enabled, activate } = useContentInteraction(viewContent);
+    const tabs: ContentTab[] = viewContent.getArray<ViewDescriptor>('tabs').filter(isDescriptor).map((tab, index) => ({
+        key: descriptorKey(tab, index),
+        title: readDescriptorProperty<string>(tab, 'title') || `Tab ${index + 1}`,
+        content: readDescriptorProperty<ViewDescriptor>(tab, 'tabContent'),
+        icon: readDescriptorProperty<ViewDescriptor>(tab, 'icon'),
+    }));
+    if (tabs.length === 0) return null;
 
-const TabBarRoutes: React.FC<TabBarContentViewProps> = ({ viewContent }) => {
-    const [, setSelectedTab] = useState(0);
-    const tabs = viewContent.getArray<ViewDescriptor>('tabs').filter(isDescriptor).map((tab, index) => {
-        const title = readDescriptorProperty<string>(tab, 'title') || `Tab ${index + 1}`;
-        const content = readDescriptorProperty<ViewDescriptor>(tab, 'tabContent');
-        const icon = readDescriptorProperty<ViewDescriptor>(tab, 'icon');
-        return {
-            key: descriptorKey(tab, index),
-            name: tab.nodeId || title,
-            title,
-            content,
-            renderIcon: icon ? () => <AppstentView viewContent={icon} /> : undefined,
-        };
-    });
-    const tabStyle = viewContent.get<string>('tabStyle') || 'default';
-    const effects = viewContent.get<string>('effects');
-    const autorotate = viewContent.get<boolean>('autorotate') || false;
-    const authoredAngle = viewContent.get<unknown>('rotationAngle');
-    const rotationAngle = typeof authoredAngle === 'number' ? authoredAngle : -10;
-
-    useEffect(() => {
-        if (autorotate && tabStyle === 'pageStyle') {
-            const timer = setInterval(() => {
-                setSelectedTab(prev => (prev < tabs.length - 1 ? prev + 1 : 0));
-            }, 3000);
-            return () => clearInterval(timer);
-        }
-    }, [autorotate, tabStyle, tabs.length]);
-
-    if (tabs.length === 0) {
-        return null;
-    }
     const initialTabId = viewContent.get<string>('initialTabId');
-    const initialRouteName = tabs.find(tab => tab.key === initialTabId)?.name ?? tabs[0].name;
-
-    if (tabStyle === 'pageStyle') {
-        return (
-            <MaterialTopTab.Navigator
-                initialRouteName={initialRouteName}
-                screenOptions={{
-                    tabBarStyle: styles.tabBar,
-                    tabBarIndicatorStyle: styles.indicator,
-                    tabBarShowIcon: true,
-                }}
-            >
-                {tabs.map(tab => (
-                    <MaterialTopTab.Screen
-                        key={tab.key}
-                        name={tab.name}
-                        options={{ title: tab.title, tabBarIcon: tab.renderIcon }}
-                    >
-                        {() => (
-                            <View style={styles.tabContent}>
-                                {effects === '3DRotate' ? (
-                                    <View style={[
-                                        styles.rotatedView,
-                                        { transform: [{ rotateY: `${rotationAngle}deg` }] }
-                                    ]}>
-                                        <AppstentView viewContent={tab.content} />
-                                    </View>
-                                ) : (
-                                    <AppstentView viewContent={tab.content} />
-                                )}
-                            </View>
-                        )}
-                    </MaterialTopTab.Screen>
-                ))}
-            </MaterialTopTab.Navigator>
-        );
+    const initialIndex = Math.max(0, tabs.findIndex(tab => tab.key === initialTabId));
+    if (viewContent.get('tabStyle') === 'pageStyle') {
+        const vertical = viewContent.get('pagerAxis') === 'vertical';
+        return <ContentPager key={String(vertical)} {...{ tabs, initialIndex, viewContent, vertical, enabled, activate }} />;
     }
 
     return (
-        <Tab.Navigator
-            initialRouteName={initialRouteName}
-            screenOptions={{
-                tabBarStyle: styles.tabBar,
-                tabBarActiveTintColor: '#007AFF',
-                tabBarInactiveTintColor: '#8E8E93',
-            }}
-        >
-            {tabs.map(tab => (
-                <Tab.Screen
-                    key={tab.key}
-                    name={tab.name}
-                    options={{ title: tab.title, tabBarIcon: tab.renderIcon }}
-                >
-                    {() => (
-                        <View style={styles.tabContent}>
-                            <AppstentView viewContent={tab.content} />
-                        </View>
-                    )}
-                </Tab.Screen>
-            ))}
-        </Tab.Navigator>
+        <ContentNavigator>
+            <Tab.Navigator initialRouteName={tabs[initialIndex].key}
+                screenListeners={{ tabPress: event => {
+                    if (enabled) activate?.();
+                    else event.preventDefault();
+                } }}
+                screenOptions={{
+                    tabBarStyle: styles.tabBar,
+                    tabBarActiveTintColor: '#007AFF',
+                    tabBarInactiveTintColor: '#8E8E93',
+                }}>
+                {tabs.map(tab => (
+                    <Tab.Screen key={tab.key} name={tab.key}
+                        options={{ title: tab.title, tabBarIcon: tab.icon
+                            ? () => <View pointerEvents="none"><AppstentView viewContent={tab.icon} /></View> : undefined }}>
+                        {() => (
+                            <View style={styles.tabContent}>
+                                <AppstentView viewContent={tab.content} />
+                            </View>
+                        )}
+                    </Tab.Screen>
+                ))}
+            </Tab.Navigator>
+        </ContentNavigator>
     );
 };
 
+function ContentPager({ tabs, viewContent, initialIndex, vertical, enabled, activate }: {
+    tabs: ContentTab[];
+    viewContent: ViewContent;
+    initialIndex: number;
+    vertical: boolean;
+    enabled: boolean;
+    activate?: () => void;
+}) {
+    const pager = useRef<PagerView>(null);
+    const [selection, setSelection] = useState(() => tabs[initialIndex].key);
+    const [initialPage] = useState(initialIndex);
+    const activeIndex = Math.max(0, tabs.findIndex(tab => tab.key === selection));
+    const [position] = useState(() => new Animated.Value(initialIndex));
+    const [offset] = useState(() => new Animated.Value(0));
+    const progress = useMemo(() => Animated.add(position, offset), [position, offset]);
+    const onPageScroll = useMemo(() => Animated.event([{ nativeEvent: { position, offset } }],
+        { useNativeDriver: true }), [position, offset]);
+    const nav = useContext(NavigationContext);
+    const rotating = viewContent.get('autorotate') === true;
+    const hasEffect = viewContent.get('effects') === '3DRotate';
+    const reduceMotion = useReducedMotion(true);
+    const tokenStyle = useContentStyle();
+    const angle = tokenStyle.number(viewContent.get('rotationAngle')) ?? -10;
+    const indexMode = viewContent.get('pageIndexMode');
+    const showIndicators = indexMode === 'show' || (indexMode !== 'hide' && !vertical && tabs.length > 1);
+    const scrollState = useRef('idle');
+    const previousIndex = useRef(activeIndex);
+    const selectedId = tabs[activeIndex].key;
+    useEffect(() => {
+        if (previousIndex.current !== activeIndex || selectedId !== selection) {
+            // A live descriptor can move or remove the selected tab.
+            pager.current?.setPageWithoutAnimation(activeIndex);
+            if (selectedId !== selection) setSelection(selectedId);
+        }
+        previousIndex.current = activeIndex;
+    }, [activeIndex, selection, selectedId]);
+
+    useEffect(() => {
+        if (!enabled || !rotating || reduceMotion !== false || tabs.length < 2) return;
+        const timer = setInterval(() => {
+            if (scrollState.current === 'idle' && (nav?.isFocused() ?? true) &&
+                (AppState.currentState == null || AppState.currentState === 'active')) {
+                pager.current?.setPage((activeIndex + 1) % tabs.length);
+            }
+        }, 3000);
+        return () => clearInterval(timer);
+    }, [activeIndex, enabled, nav, reduceMotion, rotating, tabs.length]);
+
+    return (
+        <View style={styles.tabContent}>
+            <AnimatedPagerView ref={pager} style={styles.tabContent} initialPage={initialPage}
+                orientation={vertical ? 'vertical' : 'horizontal'} scrollEnabled={enabled}
+                onPageSelected={({ nativeEvent }) => {
+                    const index = nativeEvent.position;
+                    if (!tabs[index]) return;
+                    previousIndex.current = index;
+                    setSelection(tabs[index].key);
+                }}
+                onPageScrollStateChanged={({ nativeEvent }) => { scrollState.current = nativeEvent.pageScrollState; }}
+                onPageScroll={hasEffect && reduceMotion === false ? onPageScroll : undefined}>
+                {tabs.map((tab, index) => {
+                    const rotation = progress.interpolate({
+                        inputRange: [index - 1, index, index + 1],
+                        outputRange: [`${angle}deg`, '0deg', `${-angle}deg`],
+                        extrapolate: 'clamp',
+                    });
+                    const transform = [{ perspective: 1000 }, vertical ? { rotateX: rotation } : { rotateY: rotation }];
+                    return (
+                        <View key={tab.key} collapsable={false} style={styles.page}
+                            accessibilityElementsHidden={activeIndex !== index}
+                            importantForAccessibility={activeIndex === index ? undefined : 'no-hide-descendants'}>
+                            {hasEffect ? (
+                                <Animated.View style={[styles.tabContent, reduceMotion === false && { transform }]}>
+                                    <AppstentView viewContent={tab.content} />
+                                </Animated.View>
+                            ) : <AppstentView viewContent={tab.content} />}
+                        </View>
+                    );
+                })}
+            </AnimatedPagerView>
+            {showIndicators && (
+                <View style={styles.indicators}>
+                    {tabs.map((tab, index) => (
+                        <Pressable key={tab.key} accessibilityRole="tab" accessibilityLabel={tab.title}
+                            accessibilityState={{ selected: activeIndex === index, disabled: !enabled }}
+                            disabled={!enabled}
+                            onPress={() => {
+                                if (!enabled) return;
+                                activate?.();
+                                if (reduceMotion === false) pager.current?.setPage(index);
+                                else pager.current?.setPageWithoutAnimation(index);
+                            }}
+                            style={styles.indicatorButton}>
+                            {tab.icon ? <View pointerEvents="none"><AppstentView viewContent={tab.icon} /></View> :
+                                <View style={[styles.dot, activeIndex === index && styles.selectedDot]} />}
+                        </Pressable>
+                    ))}
+                </View>
+            )}
+        </View>
+    );
+}
+
 const styles = StyleSheet.create({
-    tabBar: {
-        backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    },
-    indicator: {
-        backgroundColor: '#007AFF',
-    },
-    tabContent: {
-        flex: 1,
-    },
-    rotatedView: {
-        flex: 1,
-        transform: [{ perspective: 1000 }],
-    },
+    tabBar: { backgroundColor: 'rgba(255, 255, 255, 0.9)' },
+    tabContent: { flex: 1 },
+    page: { width: '100%', height: '100%' },
+    indicators: { flexDirection: 'row', justifyContent: 'center' },
+    indicatorButton: { minWidth: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' },
+    dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#8E8E93' },
+    selectedDot: { backgroundColor: '#007AFF' },
 });

@@ -1,7 +1,10 @@
 import React from 'react';
 import { Platform, Text, TouchableOpacity } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppstentView } from '../src';
+import { AppstentView, ViewContent } from '../src';
+import { ViewContentCache } from '../src/cache/ViewContentCache';
+import navigation from './fixtures/navigation.json';
+import actions from './fixtures/actions-accessibility.json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
     require('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -25,6 +28,7 @@ test.each([
             renderer = create(<AppstentView viewContent={{
                 type: 'tabbedView',
                 tabStyle,
+                pageIndexMode: 'show',
                 tabs: [{
                     nodeId: 'first',
                     title: 'First',
@@ -65,6 +69,60 @@ test('renders a toolbar and navigates from a raw trigger descriptor through a na
         expect(trigger).toBeDefined();
         act(() => trigger?.props.onPress());
         expect(renderer!.root.findAllByType(Text).map(text => text.props.children)).toContain('Details page');
+    } finally {
+        if (renderer) act(() => renderer?.unmount());
+    }
+});
+
+
+test('loads the authored standard route and dispatches toolbar and destination actions', async () => {
+    const originalFetch = globalThis.fetch;
+    const onAction = jest.fn();
+    let renderer: ReactTestRenderer | undefined;
+    try {
+        await ViewContentCache.getInstance().clear();
+        ViewContent.configure({ apiKey: 'navigation-test', basePath: 'https://example.test/', contentEnvironment: 'qa' });
+        globalThis.fetch = jest.fn().mockResolvedValue({
+            ok: true, json: async () => ({ type: 'text', text: 'Remote destination', tapHandlerName: 'destinationAction' }),
+        });
+        act(() => { renderer = create(<AppstentView viewContent={navigation} onAction={onAction} />); });
+        const toolbar = renderer!.root.findAll(node => typeof node.props.onPress === 'function' &&
+            node.findAllByType(Text).some(label => label.props.children === 'Toolbar')).at(-1);
+        expect(toolbar).toBeDefined();
+        act(() => toolbar!.props.onPress());
+        const trigger = renderer!.root.findAllByType(TouchableOpacity).find(control =>
+            control.findAllByType(Text).some(label => label.props.children === 'Open details'));
+        await act(async () => trigger!.props.onPress());
+        expect(globalThis.fetch).toHaveBeenCalledWith('https://example.test/details',
+            expect.objectContaining({ headers: expect.objectContaining({ 'content-environment': 'qa' }) }));
+        const target = renderer!.root.findAll(node => typeof node.props.onPress === 'function' &&
+            node.findAllByType(Text).some(label => label.props.children === 'Remote destination')).at(-1);
+        expect(target).toBeDefined();
+        act(() => target!.props.onPress());
+        expect(onAction.mock.calls).toEqual([['toolbarAction', undefined], ['destinationAction', undefined]]);
+    } finally {
+        if (renderer) act(() => renderer?.unmount());
+        globalThis.fetch = originalFetch;
+    }
+});
+
+test('opens the custom route using customViewName and provides the originating descriptor', () => {
+    const onAction = jest.fn();
+    const customViewFromName = jest.fn(() => <Text>Custom profile</Text>);
+    let renderer: ReactTestRenderer | undefined;
+    try {
+        act(() => {
+            renderer = create(<AppstentView viewContent={{ ...navigation, views: [actions.views[1]] }}
+                onAction={onAction} customViewProvider={{ customViewFromName }} />);
+        });
+        const trigger = renderer!.root.findAllByType(TouchableOpacity)
+            .find(control => control.props.testID === 'navigation.profile');
+        act(() => trigger!.props.onPress());
+        expect(onAction.mock.calls).toEqual([['navigationAction', undefined]]);
+        expect(customViewFromName).toHaveBeenCalledWith('profile', expect.objectContaining({
+            viewContent: expect.objectContaining({ descriptor: actions.views[1] }), performAction: onAction,
+        }));
+        expect(renderer!.root.findAllByType(Text).some(text => text.props.children === 'Custom profile')).toBe(true);
     } finally {
         if (renderer) act(() => renderer?.unmount());
     }

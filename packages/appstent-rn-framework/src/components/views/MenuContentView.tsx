@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, Pressable, StyleSheet, Modal } from 'react-native';
 import { ViewContent } from '../../ViewContent';
-import { descriptorKey } from '../../ViewDescriptor';
+import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
+import { ContentInteractionContext, contentAccessibility, useContentInteraction }
+    from '../../providers/ContentInteractionContext';
 import { AppstentView } from '../AppstentView';
 
 interface MenuContentViewProps {
@@ -10,54 +12,61 @@ interface MenuContentViewProps {
 }
 
 export const MenuContentView: React.FC<MenuContentViewProps> = ({ viewContent }) => {
+    const interaction = useContentInteraction(viewContent);
     const [isVisible, setIsVisible] = useState(false);
-    const views = viewContent.getArray<ViewDescriptor>('views');
+    const views = viewContent.getArray<ViewDescriptor>('views').filter(isDescriptor);
     const title = viewContent.get<string>('title') || '';
-
+    const menuInteraction = {
+        ...interaction,
+        activate: () => setIsVisible(false),
+    };
     if (views.length === 0) {
         return null;
     }
 
     return (
-        <View style={styles.container}>
-            <TouchableOpacity onPress={() => setIsVisible(true)} style={styles.button}>
+        <View>
+            <TouchableOpacity
+                {...contentAccessibility(viewContent, interaction.enabled, 'button')}
+                disabled={!interaction.enabled}
+                onPress={() => {
+                    if (!interaction.enabled) return;
+                    interaction.activate?.();
+                    setIsVisible(true);
+                }}
+                style={styles.button}
+            >
                 <Text style={styles.title}>{title}</Text>
             </TouchableOpacity>
             <Modal
-                visible={isVisible}
+                visible={interaction.enabled && isVisible}
                 transparent={true}
                 animationType="fade"
                 onRequestClose={() => setIsVisible(false)}
             >
-                <TouchableOpacity
-                    style={styles.modalOverlay}
-                    activeOpacity={1}
-                    onPress={() => setIsVisible(false)}
-                >
+                <View style={styles.modalOverlay}>
+                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsVisible(false)}
+                        accessibilityRole="button" accessibilityLabel="Dismiss menu" />
                     <View style={styles.menuContainer}>
-                        {views.map((view, index) => (
-                            <TouchableOpacity
-                                key={descriptorKey(view, index)}
-                                style={styles.menuItem}
-                                onPress={() => {
-                                    setIsVisible(false);
-                                    // Handle menu item press if needed
-                                }}
-                            >
-                                <AppstentView viewContent={view} />
-                            </TouchableOpacity>
-                        ))}
+                        <ContentInteractionContext.Provider value={menuInteraction}>
+                            {views.map((view, index) => (
+                                <Pressable key={descriptorKey(view, index)} style={styles.menuItem}
+                                    accessible={false} focusable={false}
+                                    disabled={readDescriptorProperty(view, 'isEnabled') === false}
+                                    onPress={readDescriptorProperty(view, 'tapHandlerName')
+                                        ? undefined : () => setIsVisible(false)}>
+                                    <AppstentView viewContent={view} />
+                                </Pressable>
+                            ))}
+                        </ContentInteractionContext.Provider>
                     </View>
-                </TouchableOpacity>
+                </View>
             </Modal>
         </View>
     );
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
     button: {
         padding: 10,
     },

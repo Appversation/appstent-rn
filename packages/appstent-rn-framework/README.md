@@ -83,6 +83,14 @@ The hook renders available cached content while fetching the latest document. It
 
 The persistent cache is scoped by endpoint, content environment, and API credential. The first load after upgrading populates the new cache namespace for each document. Descriptors with `type: 'included'` load the document named by `source` in the enclosing document's scope. A legacy `includedContent` value can supply a document inline.
 
+## Actions and custom views
+
+Pass `onAction(name, data)` to the root `AppstentView` to receive authored action names and their `tapHandlerData`. A press dispatches the activated descriptor's action first, followed by its authored ancestors. The legacy `tapHandler(data)` callback remains available for hosts that only need the payload.
+
+A `customViewProvider` can render custom descriptors and custom navigation destinations through `customViewFromName(name, context)`. The context supplies the full descriptor through `context.viewContent.descriptor`, the data provider, `performAction`, and the style token resolver. To provide data-backed visibility for a descriptor's `fieldVisibility`, implement `visibilityForFieldName(fieldName)` on the `customDataProvider`.
+
+Within a `navigationView`, standard links use the route as a document ID in the enclosing content scope when an inline destination does not match. A custom link resolves its destination through `customViewName`.
+
 ## Runtime Errors
 
 When the backend rejects a content request, `ViewContent` sets `cacheStatus` to `CacheStatus.ERROR` and stores the parsed error on `viewContent.error`. HTTP failures use `ViewContentRequestError`, which includes:

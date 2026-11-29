@@ -58,6 +58,8 @@ Each section can be assigned in a separate agent conversation. Start with the pa
 
 [root actions and visibility](../packages/appstent-rn-framework/src/components/AppstentView.tsx), [navigation link](../packages/appstent-rn-framework/src/components/views/NavigationLinkContentView.tsx), [tabs](../packages/appstent-rn-framework/src/components/views/TabBarContentView.tsx), [provider interfaces](../packages/appstent-rn-framework/src/providers).
 
+**RN verification.** Package type checking and 69 Jest tests passed, using unmodified copies of all six shared fixtures. Expo Go SDK 54 on the iOS 27.0 simulator and Android 13 emulator confirmed child-first action dispatch, menu selection, disclosure, custom card activation, toolbar actions, standard and custom navigation, horizontal swipes, and autorotation from the second page to the first. A native vertical swipe also changed the selected page on Android. Both motion fixtures and their included content rendered on both platforms. Jest checked motion timing, directions, easing, and reduced-motion behavior. Native runs used local route data and platform accessibility trees. The link test used a mocked OS URL handler.
+
 ## Contract and verification
 
 - The canonical schema is in the AppstentAuthor checkout at `Shared/ViewContent.schema.json`. Its SwiftUI and Flutter copies are byte-identical. Reuse `Audits/fixtures/manifest.json`, the corresponding fixtures, and `Audits/conformance/RELEASE_MATRIX.md`. The matrix distinguishes shared behavior from permitted platform differences.

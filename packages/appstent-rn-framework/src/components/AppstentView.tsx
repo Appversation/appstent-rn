@@ -2,6 +2,7 @@ import React, { useContext, useMemo } from 'react';
 import { ViewContent } from '../ViewContent';
 import { ContentScopeContext, useContentScope, useViewContentSnapshot } from '../useViewContent';
 import type { ViewDescriptor } from '../types/ViewContent';
+import { isDescriptor } from '../ViewDescriptor';
 import { Divider } from './views/Divider';
 import { SpacerView } from './views/SpacerView';
 import { TextView } from './views/TextView';
@@ -24,14 +25,27 @@ import { ContentDataContext, type ContentImageResolver } from '../providers/Cont
 import type { CustomContentDataProvider } from '../providers/CustomContentDataProvider';
 import { ContentStyleContext, createContentStyle, type DesignTokenDocument } from '../providers/ContentStyleContext';
 import { StyledContent } from './StyledContent';
+import { ContentInteractionContext, contentInteraction, contentAccessibility, type ContentActionHandler }
+    from '../providers/ContentInteractionContext';
+import {
+    CustomContent, CustomViewContext, inferredLabel, isContentVisible, nativeContentControls,
+    type CustomContentViewProvider,
+} from '../providers/CustomContentViewProvider';
+import { useWindowDimensions } from 'react-native';
 
-interface AppstentViewProps {
+const structuralTypes = new Set(['hStack', 'vStack', 'zStack', 'list', 'grid', 'tabbedView', 'navigationView']);
+
+export interface AppstentViewProps {
     viewContent: ViewContent | ViewDescriptor | null | undefined;
     customDataProvider?: CustomContentDataProvider;
     resolveImageSource?: ContentImageResolver;
     /** DTCG token document inherited by nested content and includes. */
     designTokens?: DesignTokenDocument;
+    /** Receives the authored name and payload. Takes precedence over tapHandler when supplied. */
+    onAction?: ContentActionHandler;
+    /** Legacy payload-only callback. */
     tapHandler?: (data: any) => void;
+    customViewProvider?: CustomContentViewProvider;
 }
 
 export const AppstentView: React.FC<AppstentViewProps> = ({
@@ -39,7 +53,9 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     customDataProvider,
     resolveImageSource,
     designTokens,
-    tapHandler
+    tapHandler,
+    onAction,
+    customViewProvider: localCustomProvider,
 }) => {
     const viewContent = useMemo(
         () => descriptor instanceof ViewContent ? descriptor : ViewContent.fromDescriptor(descriptor),
@@ -55,28 +71,28 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
         dataProvider: customDataProvider ?? inheritedData.dataProvider,
         resolveImageSource: resolveImageSource ?? inheritedData.resolveImageSource,
     }), [customDataProvider, resolveImageSource, inheritedData]);
-    if (!hasContent) {
-        return null;
-    }
-
+    const parentInteraction = useContext(ContentInteractionContext);
+    const handler = onAction ?? (tapHandler ? (_: string, data: unknown) => tapHandler(data) : undefined);
+    const interaction = contentInteraction(viewContent, parentInteraction, handler);
+    const inheritedCustomProvider = useContext(CustomViewContext);
+    const provider = localCustomProvider ?? inheritedCustomProvider;
+    const dimensions = useWindowDimensions();
     const objectTypeStr = viewContent.type;
-    if (!objectTypeStr || !isVisible(viewContent)) {
+    if (!hasContent || !objectTypeStr || !isContentVisible(viewContent, contentData.dataProvider, provider, dimensions)) {
         return null;
     }
 
     if (objectTypeStr === 'included') {
         return (
             <ContentDataContext.Provider value={contentData}>
-                <IncludedView viewContent={viewContent} designTokens={designTokens} tapHandler={tapHandler} />
+                <ContentStyleContext.Provider value={style}>
+                    <CustomViewContext.Provider value={provider}>
+                        <IncludedView viewContent={viewContent} onAction={onAction} tapHandler={tapHandler} />
+                    </CustomViewContext.Provider>
+                </ContentStyleContext.Provider>
             </ContentDataContext.Provider>
         );
     }
-
-    const handlePress = () => {
-        if (tapHandler) {
-            tapHandler(viewContent.get<any>('tapHandlerData'));
-        }
-    };
 
     const renderView = () => {
         switch (objectTypeStr) {
@@ -124,7 +140,7 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
             case 'menu':
                 return <MenuContentView viewContent={viewContent} />;
             case 'custom':
-                return customView(viewContent);
+                return <CustomContent viewContent={viewContent} />;
             case 'gradientView':
                 return <GradientView viewContent={viewContent} />;
             case 'progressView':
@@ -139,106 +155,38 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
         return null;
     }
 
+    const nativeControl = nativeContentControls.has(objectTypeStr);
+    const onPress = !nativeControl && interaction.ownAction ? interaction.activate : undefined;
+    const accessibility = contentAccessibility(viewContent, interaction.enabled,
+        !nativeControl && viewContent.get<string>('tapHandlerName') ? 'button' : undefined);
+    const independentAccessibility = !nativeControl && accessibility.accessible === true &&
+        (structuralTypes.has(objectTypeStr) || isDescriptor(viewContent.get('overlayView')));
+    if (independentAccessibility && !accessibility.accessibilityLabel) {
+        accessibility.accessibilityLabel = inferredLabel([viewContent], contentData.dataProvider, provider, dimensions);
+    }
     return (
         <ContentDataContext.Provider value={contentData}>
             <ContentScopeContext.Provider value={scope}>
                 <ContentStyleContext.Provider value={style}>
-                    <StyledContent
-                        content={viewContent}
-                        onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
-                        renderOverlay={overlay => <AppstentView viewContent={overlay} />}
-                    >
-                        {view}
-                    </StyledContent>
+                    <CustomViewContext.Provider value={provider}>
+                        <ContentInteractionContext.Provider value={interaction}>
+                            <StyledContent
+                                content={viewContent}
+                                onPress={onPress}
+                                accessibility={nativeControl && !accessibility.accessibilityElementsHidden ? {} : accessibility}
+                                independentAccessibility={independentAccessibility}
+                                enabled={interaction.enabled}
+                                renderOverlay={overlay => <AppstentView viewContent={overlay} />}
+                            >
+                                {view}
+                            </StyledContent>
+                        </ContentInteractionContext.Provider>
+                    </CustomViewContext.Provider>
                 </ContentStyleContext.Provider>
             </ContentScopeContext.Provider>
         </ContentDataContext.Provider>
     );
 };
 
-const isVisible = (viewContent: ViewContent): boolean => {
-    const visibilityRules = viewContent.getArray<any>('visibility');
-
-    let visibility = true;
-    const now = new Date();
-
-    for (const rule of visibilityRules) {
-        const ruleName = rule.ruleName;
-        const ruleValue = rule.ruleValue;
-
-        // Handle custom visibility rules
-        if (customVisibilityProvider) {
-            visibility = visibility && customVisibilityProvider.visibility(ruleName, ruleValue);
-        }
-
-        switch (ruleName) {
-            case 'schedule':
-                const scheduleStartString = rule.starts;
-                const scheduleDuration = rule.duration;
-
-                const scheduledStart = new Date(scheduleStartString);
-                visibility = visibility && now >= scheduledStart;
-
-                if (scheduleDuration) {
-                    const scheduledEnd = new Date(scheduledStart.getTime() + scheduleDuration * 60 * 1000);
-                    visibility = visibility && now < scheduledEnd;
-                }
-                break;
-
-            case 'daily':
-                const startTimeOfDayString = rule.starts;
-                const endTimeOfDayString = rule.end;
-
-                const [startHour, startMinute] = startTimeOfDayString.split(':').map(Number);
-                const [endHour, endMinute] = endTimeOfDayString.split(':').map(Number);
-
-                const currentHour = now.getHours();
-                const currentMinute = now.getMinutes();
-
-                const currentTimeInMinutes = currentHour * 60 + currentMinute;
-                const startTimeInMinutes = startHour * 60 + startMinute;
-                const endTimeInMinutes = endHour * 60 + endMinute;
-
-                visibility = visibility &&
-                    currentTimeInMinutes >= startTimeInMinutes &&
-                    currentTimeInMinutes <= endTimeInMinutes;
-                break;
-
-            default:
-                break;
-        }
-
-        if (!visibility) {
-            break;
-        }
-    }
-
-    return visibility;
-};
-
-const customView = (viewContent: ViewContent) => {
-    if (customViewProvider) {
-        return customViewProvider.viewForContent(viewContent);
-    }
-    return null;
-};
-
-// Custom providers
-let customViewProvider: CustomViewProvider | null = null;
-let customVisibilityProvider: CustomVisibilityProvider | null = null;
-
-export interface CustomViewProvider {
-    viewForContent(viewContent: ViewContent): React.ReactNode;
-}
-
-export interface CustomVisibilityProvider {
-    visibility(ruleName: string, ruleValue: string): boolean;
-}
-
-export const setCustomViewProvider = (provider: CustomViewProvider) => {
-    customViewProvider = provider;
-};
-
-export const setCustomVisibilityProvider = (provider: CustomVisibilityProvider) => {
-    customVisibilityProvider = provider;
-};
+export { setCustomViewProvider, setCustomVisibilityProvider } from '../providers/CustomContentViewProvider';
+export type { CustomViewProvider, CustomVisibilityProvider } from '../providers/CustomContentViewProvider';

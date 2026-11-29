@@ -1,76 +1,102 @@
-import React from 'react';
+import React, { useContext, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ViewContent } from '../../ViewContent';
-import { descriptorKey, readDescriptorProperty } from '../../ViewDescriptor';
+import { useViewContent } from '../../useViewContent';
+import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
+import { ContentInteractionContext, contentInteraction } from '../../providers/ContentInteractionContext';
 import { AppstentView } from '../AppstentView';
-import { ContentNavigator } from '../ContentNavigator';
+import { CustomContent } from '../../providers/CustomContentViewProvider';
+import { ContentNavigator, ContentRouteContext, contentDestinationScreen, type ContentDestination }
+    from '../ContentNavigator';
 
 interface NavigationContentViewProps {
     viewContent: ViewContent;
 }
 
-const Stack = createNativeStackNavigator();
+type ContentStackParams = {
+    AppstentRoot: undefined;
+    [contentDestinationScreen]: ContentDestination;
+};
+const Stack = createNativeStackNavigator<ContentStackParams>();
 
-export const NavigationContentView: React.FC<NavigationContentViewProps> = props => (
-    <ContentNavigator><NavigationRoutes {...props} /></ContentNavigator>
-);
-
-const NavigationRoutes: React.FC<NavigationContentViewProps> = ({ viewContent }) => {
-    const views = viewContent.getArray<ViewDescriptor>('views');
-    const isBarHidden = viewContent.get<boolean>('isBarHidden') || false;
-    const barTitle = viewContent.get<string>('barTitle') || '';
-    const ignoreSafeAreas = viewContent.get<boolean>('ignoreSafeAreas') || false;
+export const NavigationContentView: React.FC<NavigationContentViewProps> = ({ viewContent }) => {
+    const views = viewContent.getArray<ViewDescriptor>('views').filter(isDescriptor);
+    const barTitle = viewContent.get<string>('barTitle') ?? '';
     const toolbarViews = viewContent.getArray<ViewDescriptor>('toolbarViews');
 
-    if (views.length === 0) {
-        return null;
-    }
+    const routes = new Map<string, ViewDescriptor>();
+    views.slice(1).forEach(view => {
+        const id = readDescriptorProperty<string>(view, 'navLinkDestination');
+        const title = readDescriptorProperty<string>(view, 'title');
+        for (const name of [id, title, view.nodeId]) {
+            if (name && !routes.has(name)) routes.set(name, view);
+        }
+    });
+    const inlineDestinations = new Set(views.map(view => {
+        const type = readDescriptorProperty<string>(view, 'type');
+        return type === 'navigationLink' && readDescriptorProperty(view, 'routeType') !== 'custom'
+            ? routes.get(readDescriptorProperty<string>(view, 'route') ?? '') : undefined;
+    }));
+    const root = views.filter((view, index) => index === 0 ||
+        (!inlineDestinations.has(view) && !readDescriptorProperty(view, 'navLinkDestination')));
+
+    if (views.length === 0) return null;
 
     return (
-        <Stack.Navigator
-            screenOptions={{
-                headerShown: !isBarHidden,
-                headerTitle: barTitle,
-                headerRight: () => (
-                    <View style={styles.toolbar}>
-                        {toolbarViews.map((view, index) => (
-                            <AppstentView key={descriptorKey(view, index)} viewContent={view} />
-                        ))}
-                    </View>
-                ),
-            }}
-        >
-            {views.map((view, index) => (
-                <Stack.Screen
-                    key={descriptorKey(view, index)}
-                    name={(view && readDescriptorProperty<string>(view, 'title')) || view?.nodeId || `Screen${index}`}
-                >
-                    {() => (
-                        <View style={[
-                            styles.container,
-                            ignoreSafeAreas && styles.ignoreSafeAreas
-                        ]}>
-                            <AppstentView viewContent={view} />
-                        </View>
-                    )}
-                </Stack.Screen>
-            ))}
-        </Stack.Navigator>
+        <ContentNavigator>
+            <ContentRouteContext.Provider value>
+                <Stack.Navigator screenOptions={{ headerShown: viewContent.get('isBarHidden') !== true }}>
+                    <Stack.Screen name="AppstentRoot" options={{
+                        title: barTitle,
+                        headerRight: () => (
+                            <View style={styles.toolbar}>
+                                {toolbarViews.map((view, index) => (
+                                    <AppstentView key={descriptorKey(view, index)} viewContent={view} />
+                                ))}
+                            </View>
+                        ),
+                    }}>
+                        {() => (
+                            <View style={styles.container}>
+                                {root.map((view, index) => (
+                                    <AppstentView key={descriptorKey(view, index)} viewContent={view} />
+                                ))}
+                            </View>
+                        )}
+                    </Stack.Screen>
+                    <Stack.Screen name={contentDestinationScreen} options={({ route }) => ({
+                        title: route.params.title ?? barTitle,
+                    })}>
+                        {({ route }) => (
+                            <Destination destination={route.params}
+                                inline={route.params.route ? routes.get(route.params.route) : undefined} />
+                        )}
+                    </Stack.Screen>
+                </Stack.Navigator>
+            </ContentRouteContext.Provider>
+        </ContentNavigator>
     );
 };
 
+function Destination({ destination, inline }: { destination: ContentDestination; inline?: ViewDescriptor }) {
+    const { viewContent } = useViewContent(inline ? null : destination.route);
+    const parent = useContext(ContentInteractionContext);
+    const custom = useMemo(() => destination.custom ? ViewContent.fromDescriptor(destination.custom) : null,
+        [destination.custom]);
+    return (
+        <View style={styles.container}>
+            {custom ? (
+                <ContentInteractionContext.Provider value={contentInteraction(custom, parent)}>
+                    <CustomContent viewContent={custom} />
+                </ContentInteractionContext.Provider>
+            ) : <AppstentView viewContent={inline ?? viewContent} />}
+        </View>
+    );
+}
+
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    ignoreSafeAreas: {
-        paddingTop: 0,
-        paddingBottom: 0,
-    },
-    toolbar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
+    container: { flex: 1 },
+    toolbar: { flexDirection: 'row', alignItems: 'center' },
 });
