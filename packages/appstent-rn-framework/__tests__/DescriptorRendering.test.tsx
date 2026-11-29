@@ -19,8 +19,13 @@ jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 const mockDispatch = jest.fn();
 jest.mock('@react-navigation/native', () => ({
     NavigationContainer: ({ children }: React.PropsWithChildren) => children,
-    NavigationContainerRefContext: require('react').createContext(undefined),
-    NavigationContext: require('react').createContext({ dispatch: (action: unknown) => mockDispatch(action) }),
+    NavigationIndependentTree: ({ children }: React.PropsWithChildren) => children,
+    ThemeContext: require('react').createContext(undefined),
+    NavigationContext: require('react').createContext({
+        dispatch: (action: unknown) => mockDispatch(action),
+        getState: () => ({ type: 'stack', routeNames: ['AppstentDestination'] }),
+        isFocused: () => true,
+    }),
     StackActions: { push: (name: string, params: unknown) => ({ name, params }) },
 }));
 

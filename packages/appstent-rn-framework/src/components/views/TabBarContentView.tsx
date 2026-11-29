@@ -1,6 +1,5 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
-import { NavigationContext } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import PagerView from 'react-native-pager-view';
 import type { ViewContent } from '../../ViewContent';
@@ -9,7 +8,7 @@ import type { ViewDescriptor } from '../../types/ViewContent';
 import { useContentInteraction } from '../../providers/ContentInteractionContext';
 import { useContentStyle } from '../../providers/ContentStyleContext';
 import { AppstentView } from '../AppstentView';
-import { ContentNavigator } from '../ContentNavigator';
+import { ContentNavigator, useContentNavigators } from '../ContentNavigator';
 import { useReducedMotion } from '../EntranceMotion';
 
 interface TabBarContentViewProps {
@@ -88,7 +87,7 @@ function ContentPager({ tabs, viewContent, initialIndex, vertical, enabled, acti
     const progress = useMemo(() => Animated.add(position, offset), [position, offset]);
     const onPageScroll = useMemo(() => Animated.event([{ nativeEvent: { position, offset } }],
         { useNativeDriver: true }), [position, offset]);
-    const nav = useContext(NavigationContext);
+    const navigators = useContentNavigators();
     const rotating = viewContent.get('autorotate') === true;
     const hasEffect = viewContent.get('effects') === '3DRotate';
     const reduceMotion = useReducedMotion(true);
@@ -111,13 +110,13 @@ function ContentPager({ tabs, viewContent, initialIndex, vertical, enabled, acti
     useEffect(() => {
         if (!enabled || !rotating || reduceMotion !== false || tabs.length < 2) return;
         const timer = setInterval(() => {
-            if (scrollState.current === 'idle' && (nav?.isFocused() ?? true) &&
+            if (scrollState.current === 'idle' && navigators.every(navigator => navigator.isFocused()) &&
                 (AppState.currentState == null || AppState.currentState === 'active')) {
                 pager.current?.setPage((activeIndex + 1) % tabs.length);
             }
         }, 3000);
         return () => clearInterval(timer);
-    }, [activeIndex, enabled, nav, reduceMotion, rotating, tabs.length]);
+    }, [activeIndex, enabled, navigators, reduceMotion, rotating, tabs.length]);
 
     return (
         <View style={styles.tabContent}>

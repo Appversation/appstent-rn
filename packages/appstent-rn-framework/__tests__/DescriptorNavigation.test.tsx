@@ -1,5 +1,7 @@
 import React from 'react';
 import { Platform, Text, TouchableOpacity } from 'react-native';
+import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { AppstentView, ViewContent } from '../src';
 import { ViewContentCache } from '../src/cache/ViewContentCache';
@@ -69,6 +71,94 @@ test('renders a toolbar and navigates from a raw trigger descriptor through a na
         expect(trigger).toBeDefined();
         act(() => trigger?.props.onPress());
         expect(renderer!.root.findAllByType(Text).map(text => text.props.children)).toContain('Details page');
+    } finally {
+        if (renderer) act(() => renderer?.unmount());
+    }
+});
+
+test('keeps sibling authored navigators independent inside a host screen and preserves host links', () => {
+    const HostStack = createNativeStackNavigator<{ Home: undefined; HostDetails: undefined }>();
+    const hostNavigation = createNavigationContainerRef<{ Home: undefined; HostDetails: undefined }>();
+    let renderer: ReactTestRenderer | undefined;
+    try {
+        act(() => {
+            renderer = create(
+                <NavigationContainer ref={hostNavigation}>
+                    <HostStack.Navigator>
+                        <HostStack.Screen name="Home">{() => <AppstentView viewContent={{
+                            type: 'vStack',
+                            views: [
+                                {
+                                    type: 'navigationView',
+                                    views: [
+                                        {
+                                            type: 'navigationLink', route: 'Details',
+                                            triggerView: { type: 'text', text: 'Open authored details' },
+                                        },
+                                        { type: 'text', navLinkDestination: 'Details', text: 'Authored details' },
+                                    ],
+                                },
+                                {
+                                    type: 'tabbedView',
+                                    tabs: [{
+                                        title: 'Sibling tab',
+                                        tabContent: {
+                                            type: 'navigationLink', route: 'HostDetails',
+                                            triggerView: { type: 'text', text: 'Open host details' },
+                                        },
+                                    }],
+                                },
+                            ],
+                        }} />}</HostStack.Screen>
+                        <HostStack.Screen name="HostDetails">{() => <Text>Host details</Text>}</HostStack.Screen>
+                    </HostStack.Navigator>
+                </NavigationContainer>,
+            );
+        });
+        const press = (label: string) => {
+            const trigger = renderer!.root.findAllByType(TouchableOpacity).find(control =>
+                control.findAllByType(Text).some(text => text.props.children === label));
+            expect(trigger).toBeDefined();
+            act(() => trigger!.props.onPress());
+        };
+        expect(renderer!.root.findAllByType(Text).map(text => text.props.children)).toContain('Sibling tab');
+        press('Open authored details');
+        expect(renderer!.root.findAllByType(Text).map(text => text.props.children)).toContain('Authored details');
+        expect(hostNavigation.getCurrentRoute()?.name).toBe('Home');
+        press('Open host details');
+        expect(hostNavigation.getCurrentRoute()?.name).toBe('HostDetails');
+    } finally {
+        if (renderer) act(() => renderer?.unmount());
+    }
+});
+
+test('opens an authored stack destination from a link inside its bottom tabs', () => {
+    let renderer: ReactTestRenderer | undefined;
+    try {
+        act(() => {
+            renderer = create(<AppstentView viewContent={{
+                type: 'navigationView',
+                views: [
+                    {
+                        type: 'tabbedView',
+                        tabs: [{
+                            nodeId: 'AppstentDestination',
+                            title: 'Browse',
+                            tabContent: {
+                                type: 'navigationLink', route: 'Details',
+                                triggerView: { type: 'text', text: 'Open tab details' },
+                            },
+                        }],
+                    },
+                    { type: 'text', navLinkDestination: 'Details', text: 'Tab details' },
+                ],
+            }} />);
+        });
+        const trigger = renderer!.root.findAllByType(TouchableOpacity).find(control =>
+            control.findAllByType(Text).some(text => text.props.children === 'Open tab details'));
+        expect(trigger).toBeDefined();
+        act(() => trigger!.props.onPress());
+        expect(renderer!.root.findAllByType(Text).map(text => text.props.children)).toContain('Tab details');
     } finally {
         if (renderer) act(() => renderer?.unmount());
     }

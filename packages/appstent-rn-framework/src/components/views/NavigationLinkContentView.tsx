@@ -1,19 +1,19 @@
 import React, { useContext } from 'react';
 import { TouchableOpacity, StyleSheet, View } from 'react-native';
-import { NavigationContext, StackActions } from '@react-navigation/native';
+import { StackActions } from '@react-navigation/native';
 import type { ViewContent } from '../../ViewContent';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { contentAccessibility, useContentInteraction } from '../../providers/ContentInteractionContext';
 import { AppstentView } from '../AppstentView';
 import { useControlLabel } from '../../providers/CustomContentViewProvider';
-import { contentDestinationScreen, ContentRouteContext } from '../ContentNavigator';
+import { contentDestinationScreen, ContentRouteContext, useContentNavigators } from '../ContentNavigator';
 
 interface NavigationLinkContentViewProps {
     viewContent: ViewContent;
 }
 
 export const NavigationLinkContentView: React.FC<NavigationLinkContentViewProps> = ({ viewContent }) => {
-    const navigation = useContext(NavigationContext);
+    const navigators = useContentNavigators();
     const hasContentNavigator = useContext(ContentRouteContext);
     const interaction = useContentInteraction(viewContent);
     const triggerView = viewContent.get<ViewDescriptor>('triggerView');
@@ -28,18 +28,30 @@ export const NavigationLinkContentView: React.FC<NavigationLinkContentViewProps>
         if (!interaction.enabled) return;
         controlLabel.activate();
         interaction.activate?.();
-        if (!navigation || (custom ? !name : !route)) return;
+        const destination = custom ? name && 'CustomView' : route;
+        if (!destination) return;
 
         if (hasContentNavigator) {
-            navigation.dispatch(StackActions.push(contentDestinationScreen, {
+            const stack = navigators.find(navigator => {
+                const state = navigator.getState();
+                return state?.type === 'stack' && state.routeNames.includes(contentDestinationScreen);
+            });
+            stack?.dispatch(StackActions.push(contentDestinationScreen, {
                 route: custom ? undefined : route,
                 custom: custom ? viewContent.descriptor : undefined,
                 title: viewContent.get('barTitle'),
             }));
-        } else if (custom) {
-            navigation.navigate('CustomView', { viewContent: viewContent.get('customView') ?? viewContent.descriptor });
-        } else if (route) {
-            navigation.navigate(route);
+            return;
+        }
+
+        // Prefer routes inside the closest container, then let the host handle
+        // the route through its normal React Navigation parent chain.
+        const navigation = navigators.find(navigator => navigator.getState()?.routeNames.includes(destination))
+            ?? navigators.at(-1);
+        if (custom) {
+            navigation?.navigate(destination, { viewContent: viewContent.get('customView') ?? viewContent.descriptor });
+        } else {
+            navigation?.navigate(destination);
         }
     };
 
