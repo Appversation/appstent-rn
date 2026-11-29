@@ -56,7 +56,9 @@ Pass `customDataProvider` to `AppstentView` to supply dynamic text, image, and p
 
 ### Design tokens
 
-Pass the DTCG token document to `AppstentView` with the `designTokens` prop. References such as `{space.card}` and `{color.surface}` resolve across nested descriptors, includes, and overlays. Pass the `tokens` object when using a design-token endpoint response.
+After configuration, `AppstentView` automatically loads the active design tokens for its content environment. The API key needs permission to read design tokens. References such as `{space.card}` and `{color.surface}` resolve across nested descriptors, includes, and overlays.
+
+Pass `automaticallyLoadDesignTokens: false` to `ViewContent.configure` to opt out. To use a specific DTCG token document for a view and its descendants, pass the `designTokens` prop.
 
 ```tsx
 <AppstentView

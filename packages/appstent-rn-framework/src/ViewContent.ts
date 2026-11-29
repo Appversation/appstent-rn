@@ -10,6 +10,7 @@ import { Sha256 } from "@aws-crypto/sha256-js";
 
 import { ViewContentCache } from "./cache/ViewContentCache";
 import { decodeViewDescriptor, isDescriptor, readDescriptorProperty } from "./ViewDescriptor";
+import type { DesignTokenDocument } from "./providers/ContentStyleContext";
 
 export { ViewDescriptorError, type ViewDescriptorIssue } from "./ViewDescriptor";
 
@@ -49,11 +50,19 @@ export interface ViewContentSnapshot {
     readonly error: Error | null;
 }
 
+export interface ActiveDesignTokens {
+    readonly contentEnvironment: string;
+    readonly designTokens: Readonly<Record<string, unknown>> | null;
+    readonly tokens: DesignTokenDocument | null;
+}
+
 interface ContentRequestContext {
     readonly basePath: string;
     readonly contentEnvironment: string;
     readonly cacheScope: string;
+    readonly automaticallyLoadDesignTokens: boolean;
     fetchDocument(contentId: string, environment: string): Promise<Response>;
+    loadDesignTokens(): Promise<DesignTokenDocument | null>;
 }
 
 const initialSnapshot: ViewContentSnapshot = {
@@ -86,7 +95,7 @@ export class ViewContent {
     };
 
     static configure(config: ViewContentConfig): void {
-        const { apiKey } = config;
+        const { apiKey, automaticallyLoadDesignTokens = true } = config;
         const contentEnvironment = this.normalizeContentEnvironment(config.contentEnvironment);
         const basePath = config.basePath ||
             `https://9ikqzu1k56.execute-api.us-east-2.amazonaws.com/${this.platformDeploymentStage}/content/`;
@@ -97,11 +106,15 @@ export class ViewContent {
         hash.update(JSON.stringify([basePath, contentEnvironment, apiKey]));
         const cacheScope = Array.from(hash.digestSync(), byte => byte.toString(16).padStart(2, '0')).join('');
 
-        if (apiKey && this.requestContext?.cacheScope === cacheScope) return;
-        this.requestContext = apiKey ? {
+        if (apiKey && this.requestContext?.cacheScope === cacheScope &&
+            this.requestContext.automaticallyLoadDesignTokens === automaticallyLoadDesignTokens) return;
+
+        let tokenLoad: Promise<DesignTokenDocument | null> | undefined;
+        const request: ContentRequestContext = {
             basePath,
             contentEnvironment,
             cacheScope,
+            automaticallyLoadDesignTokens,
             fetchDocument: (contentId, environment) => fetch(basePath + contentId, {
                 method: 'GET',
                 headers: {
@@ -111,8 +124,42 @@ export class ViewContent {
                     'content-environment': environment,
                 },
             }),
-        } : undefined;
+            loadDesignTokens: () => {
+                tokenLoad ??= this.requestDesignTokens(request).then(result => result.tokens, error => {
+                    if (error instanceof ViewContentRequestError && error.status === 404) return null;
+                    tokenLoad = undefined;
+                    throw error;
+                });
+                return tokenLoad;
+            },
+        };
+        this.requestContext = apiKey ? request : undefined;
         this.configurationListeners.forEach(listener => listener());
+    }
+
+    /** Fetch the current environment's active token document and report request failures to the caller. */
+    static async fetchActiveDesignTokens(): Promise<ActiveDesignTokens> {
+        return this.requestDesignTokens(this.configuredRequest());
+    }
+
+    private static async requestDesignTokens(request: ContentRequestContext): Promise<ActiveDesignTokens> {
+        const path = '__appstent/design-tokens';
+        const { basePath, contentEnvironment } = request;
+        const response = await request.fetchDocument(path, contentEnvironment);
+        if (!response.ok) {
+            throw await this.createRequestError(response, contentEnvironment, basePath + path);
+        }
+
+        const body: unknown = await response.json();
+        if (!isDescriptor(body) || (body.tokens !== null && !isDescriptor(body.tokens))) {
+            throw new Error('Appstent design token response must contain a tokens object or null.');
+        }
+
+        return {
+            contentEnvironment,
+            designTokens: isDescriptor(body.designTokens) ? body.designTokens : null,
+            tokens: body.tokens,
+        };
     }
 
     static async validateContentEnvironment(contentEnvironment?: string): Promise<ContentEnvironmentValidationResult> {

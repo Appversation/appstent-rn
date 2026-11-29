@@ -7,7 +7,7 @@ import { ContentInteractionContext, authoredAction, type ContentActionHandler, t
     from './ContentInteractionContext';
 import { ContentDataContext, type ContentImageResolver } from './ContentDataContext';
 import type { CustomContentDataProvider } from './CustomContentDataProvider';
-import { ContentStyleContext, type createContentStyle } from './ContentStyleContext';
+import { useContentStyle, type createContentStyle } from './ContentStyleContext';
 
 export interface CustomContentViewContext {
     viewContent: ViewContent;
@@ -122,7 +122,7 @@ export function useControlLabel(labels: (ViewContent | ViewDescriptor)[], intera
 export function CustomContent({ viewContent }: { viewContent: ViewContent }) {
     const provider = useContext(CustomViewContext);
     const { dataProvider, resolveImageSource } = useContext(ContentDataContext);
-    const style = useContext(ContentStyleContext);
+    const style = useContentStyle();
     const { enabled, performAction } = useContext(ContentInteractionContext);
     const viewName = viewContent.get<string>('customViewName', 'customView') ?? '';
     const context = { viewContent, viewName, dataProvider, resolveImageSource, style, performAction, isEnabled: enabled };

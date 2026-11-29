@@ -6,6 +6,14 @@ const emptySnapshot: ViewContentSnapshot = { hasContent: false, cacheStatus: Cac
 const getEmptySnapshot = () => emptySnapshot;
 const emptySubscribe = () => () => {};
 const emptyRefresh = () => Promise.resolve();
+const getNoRequest = () => undefined;
+
+export function useConfiguredContentRequest(enabled = true) {
+    return useSyncExternalStore(
+        enabled ? ViewContent.subscribeToConfiguration : emptySubscribe,
+        enabled ? ViewContent.getRequestContext : getNoRequest,
+    );
+}
 
 export function useViewContentSnapshot(content: ViewContent | null | undefined): ViewContentSnapshot {
     return useSyncExternalStore(content?.subscribe ?? emptySubscribe, content?.getSnapshot ?? getEmptySnapshot);
@@ -41,7 +49,7 @@ export function useViewContent(contentId: string | null | undefined) {
 }
 
 export function useScopedViewContent(contentId: string | null | undefined, parent: ContentScope | undefined) {
-    const configuredRequest = useSyncExternalStore(ViewContent.subscribeToConfiguration, ViewContent.getRequestContext);
+    const configuredRequest = useConfiguredContentRequest(!parent);
     const request = parent ? parent.request : configuredRequest;
     const [loaded, setLoaded] = useState<ViewContent | null>(null);
 

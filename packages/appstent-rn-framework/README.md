@@ -83,6 +83,12 @@ The hook renders available cached content while fetching the latest document. It
 
 The persistent cache is scoped by endpoint, content environment, and API credential. The first load after upgrading populates the new cache namespace for each document. Descriptors with `type: 'included'` load the document named by `source` in the enclosing document's scope. A legacy `includedContent` value can supply a document inline.
 
+## Design tokens
+
+`AppstentView` automatically requests `__appstent/design-tokens` with the same API key and content environment as its content. The key needs the `readDesignTokens` scope. Views in the same configuration share the result, and content can render while the request is pending or if tokens are unavailable.
+
+Pass `designTokens` to supply a DTCG document for a view and its descendants. Set `automaticallyLoadDesignTokens: false` in `ViewContent.configure` to disable automatic requests. Hosts that want to fetch the response directly or handle HTTP errors can call `await ViewContent.fetchActiveDesignTokens()` and use its `tokens` field.
+
 ## Actions and custom views
 
 Pass `onAction(name, data)` to the root `AppstentView` to receive authored action names and their `tapHandlerData`. A press dispatches the activated descriptor's action first, followed by its authored ancestors. The legacy `tapHandler(data)` callback remains available for hosts that only need the payload.

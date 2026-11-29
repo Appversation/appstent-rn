@@ -1,6 +1,6 @@
-import React, { useContext, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { ViewContent } from '../ViewContent';
-import { ContentScopeContext, useContentScope, useViewContentSnapshot } from '../useViewContent';
+import { ContentScopeContext, useConfiguredContentRequest, useContentScope, useViewContentSnapshot } from '../useViewContent';
 import type { ViewDescriptor } from '../types/ViewContent';
 import { isDescriptor } from '../ViewDescriptor';
 import { Divider } from './views/Divider';
@@ -23,7 +23,8 @@ import { IncludedView } from './views/IncludedView';
 import { ProgressView } from './views/ProgressView';
 import { ContentDataContext, type ContentImageResolver } from '../providers/ContentDataContext';
 import type { CustomContentDataProvider } from '../providers/CustomContentDataProvider';
-import { ContentStyleContext, createContentStyle, type DesignTokenDocument } from '../providers/ContentStyleContext';
+import { ContentStyleContext, createContentStyle, defaultContentStyle, type DesignTokenDocument }
+    from '../providers/ContentStyleContext';
 import { StyledContent } from './StyledContent';
 import { ContentInteractionContext, contentInteraction, contentAccessibility, type ContentActionHandler }
     from '../providers/ContentInteractionContext';
@@ -39,7 +40,7 @@ export interface AppstentViewProps {
     viewContent: ViewContent | ViewDescriptor | null | undefined;
     customDataProvider?: CustomContentDataProvider;
     resolveImageSource?: ContentImageResolver;
-    /** DTCG token document inherited by nested content and includes. */
+    /** Explicit DTCG token document. Overrides environment tokens for this subtree. */
     designTokens?: DesignTokenDocument;
     /** Receives the authored name and payload. Takes precedence over tapHandler when supplied. */
     onAction?: ContentActionHandler;
@@ -64,8 +65,30 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     const { hasContent } = useViewContentSnapshot(viewContent);
     const scope = useContentScope(viewContent);
     const inheritedStyle = useContext(ContentStyleContext);
-    const style = useMemo(() => designTokens ? createContentStyle(designTokens) : inheritedStyle,
-        [designTokens, inheritedStyle]);
+    const configuredRequest = useConfiguredContentRequest(!scope && !inheritedStyle && !designTokens);
+    const request = scope ? scope.request : configuredRequest;
+    const objectTypeStr = viewContent.type;
+    const tokenRequest = hasContent && objectTypeStr && !inheritedStyle && !designTokens &&
+        request?.automaticallyLoadDesignTokens ? request : undefined;
+    const [loaded, setLoaded] = useState<{
+        request: NonNullable<typeof tokenRequest>;
+        tokens: DesignTokenDocument | null;
+    }>();
+
+    useEffect(() => {
+        if (!tokenRequest) return;
+        let active = true;
+        tokenRequest.loadDesignTokens().then(tokens => {
+            if (active) setLoaded({ request: tokenRequest, tokens });
+        }, () => {
+            // Content remains usable if the optional token request fails.
+        });
+        return () => { active = false; };
+    }, [tokenRequest]);
+
+    const tokens = designTokens ?? (loaded?.request === tokenRequest ? loaded?.tokens : null);
+    const style = useMemo(() => tokens ? createContentStyle(tokens) : inheritedStyle ?? defaultContentStyle,
+        [tokens, inheritedStyle]);
     const inheritedData = useContext(ContentDataContext);
     const contentData = useMemo(() => !customDataProvider && !resolveImageSource ? inheritedData : ({
         dataProvider: customDataProvider ?? inheritedData.dataProvider,
@@ -77,7 +100,6 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     const inheritedCustomProvider = useContext(CustomViewContext);
     const provider = localCustomProvider ?? inheritedCustomProvider;
     const dimensions = useWindowDimensions();
-    const objectTypeStr = viewContent.type;
     if (!hasContent || !objectTypeStr || !isContentVisible(viewContent, contentData.dataProvider, provider, dimensions)) {
         return null;
     }

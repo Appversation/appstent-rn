@@ -19,6 +19,8 @@ export interface ViewContentConfig {
     apiKey: string;
     contentEnvironment?: string;
     basePath?: string;
+    /** Automatically load the environment's active design tokens when rendering. Defaults to true. */
+    automaticallyLoadDesignTokens?: boolean;
 }
 
 export interface ViewContentRequestErrorDetails {

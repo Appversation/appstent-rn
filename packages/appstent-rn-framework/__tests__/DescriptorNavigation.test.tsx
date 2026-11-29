@@ -171,7 +171,10 @@ test('loads the authored standard route and dispatches toolbar and destination a
     let renderer: ReactTestRenderer | undefined;
     try {
         await ViewContentCache.getInstance().clear();
-        ViewContent.configure({ apiKey: 'navigation-test', basePath: 'https://example.test/', contentEnvironment: 'qa' });
+        ViewContent.configure({
+            apiKey: 'navigation-test', basePath: 'https://example.test/', contentEnvironment: 'qa',
+            automaticallyLoadDesignTokens: false,
+        });
         globalThis.fetch = jest.fn().mockResolvedValue({
             ok: true, json: async () => ({ type: 'text', text: 'Remote destination', tapHandlerName: 'destinationAction' }),
         });

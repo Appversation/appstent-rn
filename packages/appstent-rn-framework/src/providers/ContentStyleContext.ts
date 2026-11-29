@@ -47,8 +47,9 @@ export function createContentStyle(tokens?: DesignTokenDocument) {
     };
 }
 
-export const ContentStyleContext = createContext(createContentStyle());
-export const useContentStyle = () => useContext(ContentStyleContext);
+export const defaultContentStyle = createContentStyle();
+export const ContentStyleContext = createContext<ReturnType<typeof createContentStyle> | undefined>(undefined);
+export const useContentStyle = () => useContext(ContentStyleContext) ?? defaultContentStyle;
 
 export const ContentAppearanceContext = createContext<{
     foregroundColor?: string;

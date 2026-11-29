@@ -56,6 +56,7 @@ function renderedText() {
 
 afterEach(() => {
     if (renderer) act(() => renderer.unmount());
+    ViewContent.configure({ apiKey: '' });
     globalThis.fetch = originalFetch;
     jest.restoreAllMocks();
     mockDispatch.mockClear();
@@ -245,7 +246,10 @@ test.each(['ios', 'android'] as const)('validates both versioned platform profil
 
 test('loads the shared include fixture in the root document scope and applies the wrapper once', async () => {
     await ViewContentCache.getInstance().clear();
-    ViewContent.configure({ apiKey: 'fixture-key', contentEnvironment: 'qa', basePath: 'https://example.test/content/' });
+    ViewContent.configure({
+        apiKey: 'fixture-key', contentEnvironment: 'qa', basePath: 'https://example.test/content/',
+        automaticallyLoadDesignTokens: false,
+    });
     const includedBase = {
         type: 'text', source: 'base-asset', 'ios:source': 'ios-base-asset', nodeId: 'base',
         text: 'Base text', foregroundColor: '#000000', padding: 1, tapHandlerData: { value: 'base' },
@@ -291,7 +295,9 @@ test('loads the shared include fixture in the root document scope and applies th
 
 test('stops remote include cycles within a document tree', async () => {
     await ViewContentCache.getInstance().clear();
-    ViewContent.configure({ apiKey: 'fixture-key', basePath: 'https://example.test/content/' });
+    ViewContent.configure({
+        apiKey: 'fixture-key', basePath: 'https://example.test/content/', automaticallyLoadDesignTokens: false,
+    });
     const fetchMock = jest.fn().mockResolvedValueOnce({
         ok: true, json: async () => ({ type: 'vStack', views: [{ type: 'included', source: 'child' }] }),
     }).mockResolvedValueOnce({
@@ -312,7 +318,9 @@ test('stops remote include cycles within a document tree', async () => {
 
 test('shows cached content while revalidating, refreshes it, and retains it on failure', async () => {
     await ViewContentCache.getInstance().clear();
-    ViewContent.configure({ apiKey: 'fixture-key', basePath: 'https://example.test/content/' });
+    ViewContent.configure({
+        apiKey: 'fixture-key', basePath: 'https://example.test/content/', automaticallyLoadDesignTokens: false,
+    });
     const document = (text: string) => ({ ok: true, json: async () => ({ type: 'text', text }) });
     const fetchMock = jest.fn().mockResolvedValueOnce(document('Cached'));
     globalThis.fetch = fetchMock;
@@ -348,7 +356,9 @@ test('shows cached content while revalidating, refreshes it, and retains it on f
 
 test('keeps the current host view when a request from the previous configuration finishes', async () => {
     await ViewContentCache.getInstance().clear();
-    const config = { apiKey: 'fixture-key', basePath: 'https://example.test/content/' };
+    const config = {
+        apiKey: 'fixture-key', basePath: 'https://example.test/content/', automaticallyLoadDesignTokens: false,
+    };
     ViewContent.configure({ ...config, contentEnvironment: 'qa' });
     const document = (text: string) => ({ ok: true, json: async () => ({ type: 'text', text }) });
     let completeOldRequest!: (value: unknown) => void;
@@ -376,4 +386,103 @@ test('keeps legacy inline includes renderable and leaves a missing resolved sour
     expect(renderedText()).toEqual(['Wrapper override']);
     const result = renderer.root.findAllByType(AppstentView).at(-1)?.props.viewContent as ViewContent;
     expect(result.get('source')).toBeUndefined();
+});
+
+const designTokenBasePath = 'https://example.test/content/';
+const designTokenUrl = designTokenBasePath + '__appstent/design-tokens';
+const designTokenConfig = { apiKey: 'token-test', basePath: designTokenBasePath, contentEnvironment: ' QA ' };
+const tokenizedLabel = { type: 'text', text: 'Tokenized label', foregroundColor: '{theme.text}' };
+const themeTokens = (color: string) => ({ theme: { text: { $type: 'color', $value: color } } });
+const tokenResponse = (color: string) => new Response(JSON.stringify({
+    designTokens: { active: true }, tokens: themeTokens(color),
+}));
+const labelColors = () => renderer.root.findAllByType(Text).map(label => StyleSheet.flatten(label.props.style)?.color);
+
+test('shares environment tokens across document roots, remote includes and overlays', async () => {
+    await ViewContentCache.getInstance().clear();
+    ViewContent.configure(designTokenConfig);
+    const documents: Record<string, ViewDescriptor> = {
+        parent: { type: 'vStack', views: [{ type: 'included', source: 'child' }], overlayView: tokenizedLabel },
+        child: tokenizedLabel,
+        sibling: tokenizedLabel,
+    };
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async url => url === designTokenUrl
+        ? tokenResponse('#234567')
+        : new Response(JSON.stringify(documents[String(url).slice(designTokenBasePath.length)])));
+    const parent = new ViewContent('parent');
+    const sibling = new ViewContent('sibling');
+    ViewContent.configure({ apiKey: 'other-key', basePath: 'https://other.test/content/' });
+
+    await act(async () => {
+        renderer = create(<>
+            <AppstentView viewContent={parent} />
+            <AppstentView viewContent={sibling} />
+        </>);
+        await Promise.all([parent.refresh(), sibling.refresh()]);
+    });
+
+    const tokenCalls = fetchMock.mock.calls.filter(([url]) => url === designTokenUrl);
+    expect(tokenCalls).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledWith(designTokenUrl, expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({ 'x-api-key': 'token-test', 'content-environment': 'qa' }),
+    }));
+    expect(labelColors()).toEqual(['#234567', '#234567', '#234567']);
+});
+
+test('drops old environment tokens when an inline root changes configuration', async () => {
+    ViewContent.configure(designTokenConfig);
+    let resolveQA!: (value: Response) => void;
+    const waitingForQA = new Promise<Response>(resolve => { resolveQA = resolve; });
+    jest.spyOn(globalThis, 'fetch').mockImplementation((_url, options) =>
+        new Headers(options?.headers).get('content-environment') === 'qa'
+            ? waitingForQA
+            : Promise.resolve(tokenResponse('#456789')),
+    );
+
+    await act(async () => { renderer = create(<AppstentView viewContent={tokenizedLabel} />); });
+    expect(renderedText()).toEqual(['Tokenized label']);
+    await act(async () => { ViewContent.configure({ ...designTokenConfig, contentEnvironment: 'prod' }); });
+    expect(labelColors()).toEqual(['#456789']);
+    await act(async () => { resolveQA(tokenResponse('#123456')); });
+    expect(labelColors()).toEqual(['#456789']);
+});
+
+test('uses explicit tokens without fetching and supports opting out of automatic requests', async () => {
+    ViewContent.configure(designTokenConfig);
+    const fetchMock = jest.fn().mockResolvedValue(tokenResponse('#456789'));
+    globalThis.fetch = fetchMock;
+    const content = { type: 'vStack', views: [tokenizedLabel] };
+    await act(async () => {
+        renderer = create(<AppstentView viewContent={content} designTokens={themeTokens('#123456')} />);
+    });
+    expect(labelColors()).toEqual(['#123456']);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+        ViewContent.configure({ ...designTokenConfig, automaticallyLoadDesignTokens: false });
+        renderer.update(<AppstentView viewContent={content} />);
+    });
+    expect(renderedText()).toEqual(['Tokenized label']);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await expect(ViewContent.fetchActiveDesignTokens()).resolves.toEqual({
+        contentEnvironment: 'qa', designTokens: { active: true }, tokens: themeTokens('#456789'),
+    });
+});
+
+test('renders without active tokens and preserves the HTTP error for explicit fetches', async () => {
+    ViewContent.configure(designTokenConfig);
+    const fetchMock = jest.fn().mockResolvedValue({
+        ok: false, status: 404, text: async () => '{"message":"No active design tokens configured"}',
+    });
+    globalThis.fetch = fetchMock;
+
+    await act(async () => { renderer = create(<AppstentView viewContent={tokenizedLabel} />); });
+    expect(renderedText()).toEqual(['Tokenized label']);
+    await act(async () => { renderer.unmount(); });
+    await act(async () => { renderer = create(<AppstentView viewContent={tokenizedLabel} />); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(ViewContent.fetchActiveDesignTokens()).rejects.toMatchObject({
+        name: 'ViewContentRequestError', status: 404, contentEnvironment: 'qa', url: designTokenUrl,
+    });
 });

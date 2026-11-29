@@ -164,7 +164,9 @@ test.each([
     ['entrance-motion-options', motionOptions, [0, 0, 200, 400, 600], [250, 900, 900, 900, 1200]],
 ] as const)('runs the shared %s fixture including loaded wrapper motion', async (_, fixture, delays, durations) => {
     await ViewContentCache.getInstance().clear();
-    ViewContent.configure({ apiKey: 'fixture-motion', basePath: 'https://example.test/' });
+    ViewContent.configure({
+        apiKey: 'fixture-motion', basePath: 'https://example.test/', automaticallyLoadDesignTokens: false,
+    });
     globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ type: 'text', text: 'Included base' }) });
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
     const timing = jest.spyOn(Animated, 'timing').mockReturnValue({
