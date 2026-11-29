@@ -54,6 +54,20 @@ See the [SDK parity review and implementation handoff](docs/sdk-parity-review.md
 
 Pass `customDataProvider` to `AppstentView` to supply dynamic text, image, and progress values throughout the descriptor tree. Pass `resolveImageSource` to map local or system image names to React Native image sources, such as a Metro `require('./assets/banner.png')`. Return `undefined` to use the platform default. System images use SF Symbols when the iOS native module is linked and Material Icons on Android.
 
+### Design tokens
+
+Pass the DTCG token document to `AppstentView` with the `designTokens` prop. References such as `{space.card}` and `{color.surface}` resolve across nested descriptors, includes, and overlays. Pass the `tokens` object when using a design-token endpoint response.
+
+```tsx
+<AppstentView
+  viewContent={{ type: 'text', text: 'Welcome', padding: '{space.card}', backgroundColor: '{color.surface}' }}
+  designTokens={{
+    space: { card: { $type: 'dimension', $value: '12dp' } },
+    color: { surface: { $type: 'color', $value: '#E8EEF9' } },
+  }}
+/>
+```
+
 ### Working with the Library
 
 The core library is located in `packages/appstent-rn-framework`. To make changes:

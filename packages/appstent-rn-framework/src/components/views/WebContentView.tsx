@@ -16,7 +16,7 @@ export const WebContentView: React.FC<WebContentViewProps> = ({ viewContent }) =
     return (
         <WebView
             source={embedded ? { html: source } : { uri: source }}
-            style={{ flex: 1 }}
+            style={{ flex: 1, alignSelf: 'stretch' }}
             onError={(syntheticEvent) => {
                 const { nativeEvent } = syntheticEvent;
                 console.warn('WebView error: ', nativeEvent);

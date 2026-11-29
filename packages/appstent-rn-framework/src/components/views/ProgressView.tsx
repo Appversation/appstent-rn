@@ -3,6 +3,7 @@ import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View } from 'rea
 import Svg, { Circle } from 'react-native-svg';
 import { ViewContent } from '../../ViewContent';
 import { ContentDataContext } from '../../providers/ContentDataContext';
+import { ContentAppearanceContext, useContentStyle } from '../../providers/ContentStyleContext';
 import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
 
 const defaultTint = '#0A84FF';
@@ -15,6 +16,8 @@ const circumference = 2 * Math.PI * radius;
 
 export function ProgressView({ viewContent }: { viewContent: ViewContent }) {
     const { dataProvider } = useContext(ContentDataContext);
+    const style = useContentStyle();
+    const appearance = useContext(ContentAppearanceContext);
     const progressField = viewContent.get<string>('dynamicProgress');
     const valueLabelField = viewContent.get<string>('dynamicValueLabel');
     const dynamicValue = progressField ? dataProvider?.stringForFieldName(progressField)?.trim() : undefined;
@@ -27,14 +30,14 @@ export function ProgressView({ viewContent }: { viewContent: ViewContent }) {
     const currentValueLabel = (valueLabelField ? dataProvider?.stringForFieldName(valueLabelField) : undefined)
         ?? viewContent.get<string>('currentValueLabel');
     const labelsHidden = viewContent.get<boolean>('labelsHidden');
-    const tint = ContentFormatUtil.colorFromString(viewContent.get('progressTintColor')) ?? defaultTint;
-    const labelColor = ContentFormatUtil.colorFromString(viewContent.get('labelColor'));
-    const valueLabelColor = ContentFormatUtil.colorFromString(viewContent.get('valueLabelColor'));
+    const tint = style.color(viewContent.get('progressTintColor')) ?? defaultTint;
+    const labelColor = style.color(viewContent.get('labelColor')) ?? appearance.foregroundColor;
+    const valueLabelColor = style.color(viewContent.get('valueLabelColor')) ?? appearance.foregroundColor;
     const circular = viewContent.get('progressType') === 'circular';
 
     return (
         <View style={styles.container}>
-            {!labelsHidden && !!label && <Text style={{ color: labelColor }}>{label}</Text>}
+            {!labelsHidden && !!label && <Text style={{ color: labelColor, fontSize: appearance.fontSize }}>{label}</Text>}
             <View
                 accessible
                 accessibilityRole="progressbar"
@@ -52,7 +55,7 @@ export function ProgressView({ viewContent }: { viewContent: ViewContent }) {
                         : <View style={{ width: `${fraction * 100}%`, height: '100%', backgroundColor: tint }} />}
             </View>
             {!labelsHidden && !!currentValueLabel && (
-                <Text style={[styles.valueLabel, { color: valueLabelColor }]}>{currentValueLabel}</Text>
+                <Text style={[styles.valueLabel, { color: valueLabelColor, fontSize: appearance.fontSize }]}>{currentValueLabel}</Text>
             )}
         </View>
     );
@@ -96,7 +99,7 @@ function IndeterminateBar({ tint }: { tint: string }) {
 }
 
 const styles = StyleSheet.create({
-    container: { gap: 4 },
+    container: { gap: 4, alignSelf: 'stretch' },
     circular: { alignSelf: 'flex-start' },
     linear: { height: 4, backgroundColor: trackColor, borderRadius: 2, overflow: 'hidden' },
     valueLabel: { textAlign: 'center' },

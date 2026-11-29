@@ -5,3 +5,4 @@ export * from './components/views';
 export { useViewContent } from './useViewContent';
 export type { ContentImageResolver } from './providers/ContentDataContext';
 export type { CustomContentDataProvider } from './providers/CustomContentDataProvider';
+export type { DesignTokenDocument } from './providers/ContentStyleContext';

@@ -1,13 +1,14 @@
 import React, { useContext, useState } from 'react';
 import {
-    Image, Platform, StyleSheet, UIManager, View, type ImageProps, type ImageSourcePropType, type ImageStyle,
+    Image, Platform, StyleSheet, UIManager, View, type ImageProps, type ImageSourcePropType, type ImageStyle, type DimensionValue,
 } from 'react-native';
 import { MaterialIcons, type MaterialIconsIconName } from '@react-native-vector-icons/material-icons';
 import glyphs from '@react-native-vector-icons/material-icons/glyphmaps/MaterialIcons.json';
 import { SFSymbol } from 'react-native-sfsymbols';
 import { ViewContent } from '../../ViewContent';
 import { ContentDataContext } from '../../providers/ContentDataContext';
-import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
+import { ContentAppearanceContext, useContentStyle } from '../../providers/ContentStyleContext';
+import { ContentFrameContext } from '../ContentLayout';
 
 interface ImageViewProps {
     viewContent: ViewContent;
@@ -36,6 +37,11 @@ const systemImageAliases = new Map<string, MaterialIconsIconName>([
 
 export const ImageView: React.FC<ImageViewProps> = ({ viewContent }) => {
     const { dataProvider, resolveImageSource } = useContext(ContentDataContext);
+    const style = useContentStyle();
+    const appearance = useContext(ContentAppearanceContext);
+    const frame = useContext(ContentFrameContext);
+    const { width, height } = frame ?? { width: style.number(viewContent.get('width')),
+        height: style.number(viewContent.get('height')) };
     const name = viewContent.get<string>('source', 'url');
     const sourceType = viewContent.get<string>('sourceType');
     if (!name) return null;
@@ -45,9 +51,7 @@ export const ImageView: React.FC<ImageViewProps> = ({ viewContent }) => {
         : name;
     if (!source) return null;
 
-    const width = ContentFormatUtil.literalNumber(viewContent.get('width'));
-    const height = ContentFormatUtil.literalNumber(viewContent.get('height'));
-    const tintColor = ContentFormatUtil.colorFromString(viewContent.get('foregroundColor'));
+    const tintColor = style.color(viewContent.get('foregroundColor')) ?? appearance.foregroundColor;
     const scalingMode = viewContent.get<string>('scalingMode', 'contentMode');
     const resizeMode: ImageProps['resizeMode'] = scalingMode === 'scaledToFill' || scalingMode === 'aspectFill'
         ? 'cover'
@@ -92,7 +96,7 @@ export const ImageView: React.FC<ImageViewProps> = ({ viewContent }) => {
 };
 
 function imageFrame(
-    width: number | undefined, height: number | undefined, aspectRatio: number,
+    width: DimensionValue | undefined, height: DimensionValue | undefined, aspectRatio: number,
 ): Pick<ImageStyle, 'width' | 'height' | 'aspectRatio'> {
     return {
         width: width ?? (height === undefined ? '100%' : undefined),
@@ -105,8 +109,8 @@ function SizedImage({
     source, width, height, resizeMode, tintColor,
 }: {
     source: ImageSourcePropType;
-    width?: number;
-    height?: number;
+    width?: DimensionValue;
+    height?: DimensionValue;
     resizeMode: ImageProps['resizeMode'];
     tintColor?: string;
 }) {
@@ -132,14 +136,14 @@ function SystemImage({
     icon, width, height, fill, color,
 }: {
     icon: MaterialIconsIconName;
-    width?: number;
-    height?: number;
+    width?: DimensionValue;
+    height?: DimensionValue;
     fill: boolean;
     color?: string;
 }) {
     const [layout, setLayout] = useState<{ width: number; height: number }>();
-    const frameWidth = width ?? layout?.width ?? height ?? 0;
-    const frameHeight = height ?? layout?.height ?? width ?? 0;
+    const frameWidth = typeof width === 'number' ? width : layout?.width ?? (typeof height === 'number' ? height : 0);
+    const frameHeight = typeof height === 'number' ? height : layout?.height ?? (typeof width === 'number' ? width : 0);
     const size = fill ? Math.max(frameWidth, frameHeight) : Math.min(frameWidth, frameHeight);
     return (
         <View

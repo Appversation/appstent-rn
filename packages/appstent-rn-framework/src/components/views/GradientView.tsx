@@ -5,6 +5,7 @@ import { ViewContent } from '../../ViewContent';
 import { descriptorKey } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
+import { useContentStyle } from '../../providers/ContentStyleContext';
 import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
 
 interface GradientViewProps {
@@ -12,8 +13,9 @@ interface GradientViewProps {
 }
 
 export const GradientView: React.FC<GradientViewProps> = ({ viewContent }) => {
+    const style = useContentStyle();
     const colors = viewContent.getArray<unknown>('colors')
-        .map(ContentFormatUtil.colorFromString)
+        .map(style.color)
         .filter((color): color is string => color !== undefined);
     const content = viewContent.get<ViewDescriptor | ViewDescriptor[]>('content');
 
@@ -47,6 +49,8 @@ export const GradientView: React.FC<GradientViewProps> = ({ viewContent }) => {
 
 const styles = StyleSheet.create({
     container: {
-        flex: 1,
+        alignSelf: 'stretch',
+        flexGrow: 1,
+        flexShrink: 1,
     },
 });

@@ -1,99 +1,67 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, SectionList } from 'react-native';
+import { View, Text, StyleSheet, FlatList, SectionList, Platform, useColorScheme } from 'react-native';
 import { ViewContent } from '../../ViewContent';
 import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
+import { ContentLayoutContext } from '../ContentLayout';
 
-interface ListContentViewProps {
-    viewContent: ViewContent;
-}
-
-export const ListContentView: React.FC<ListContentViewProps> = ({ viewContent }) => {
+export function ListContentView({ viewContent }: { viewContent: ViewContent }) {
+    const dark = useColorScheme() === 'dark';
     const sections = viewContent.getArray<ViewDescriptor>('sections').filter(isDescriptor);
     const views = viewContent.getArray<ViewDescriptor>('views');
-    const listStyle = viewContent.get<string>('listStyle') || 'default';
+    const listStyle = (viewContent.get<string>('listStyle') ?? 'plain').replace(/ListStyle$/, '');
+    const grouped = listStyle === 'grouped' || listStyle === 'insetGrouped';
+    const inset = listStyle === 'inset' || listStyle === 'insetGrouped';
+    const sidebar = listStyle === 'sidebar';
+    const backgroundColor = grouped ? (dark ? '#1c1c1e' : '#f2f2f7')
+        : sidebar ? (dark ? '#252529' : '#f6f6fa') : undefined;
+    const separatorColor = dark ? '#38383a' : '#d1d1d6';
 
-    if (sections.length > 0) {
-        const sectionData = sections.map((section, index) => {
-            const children = readDescriptorProperty<ViewDescriptor[]>(section, 'views');
-            return {
-                key: descriptorKey(section, index),
-                title: readDescriptorProperty<string>(section, 'title'),
-                data: Array.isArray(children) ? children : [],
-            };
-        });
+    const sharedProps = {
+        nestedScrollEnabled: true,
+        keyExtractor: descriptorKey,
+        renderItem: ({ item }: { item: ViewDescriptor }) => (
+            <View style={[styles.row, sidebar && styles.sidebarRow]}>
+                <AppstentView viewContent={item} />
+            </View>
+        ),
+        ItemSeparatorComponent: () => <View style={[styles.separator, { backgroundColor: separatorColor }]} />,
+        style: [styles.viewport, inset && styles.inset, { backgroundColor }],
+    };
 
-        return (
-            <SectionList
-                sections={sectionData}
-                keyExtractor={descriptorKey}
-                renderItem={({ item }) => <AppstentView viewContent={item} />}
-                renderSectionHeader={({ section: { title } }) => (
-                    <View style={styles.sectionHeader}>
-                        <Text style={styles.sectionTitle}>{title}</Text>
-                    </View>
-                )}
-                style={getListStyle(listStyle)}
-            />
-        );
-    } else if (views.length > 0) {
-        return (
-            <FlatList
-                data={views}
-                keyExtractor={descriptorKey}
-                renderItem={({ item }) => <AppstentView viewContent={item} />}
-                style={getListStyle(listStyle)}
-            />
-        );
-    }
-
-    return null;
-};
-
-const getListStyle = (style: string) => {
-    switch (style) {
-        case 'plain':
-        case 'plainListStyle':
-            return styles.plainList;
-        case 'grouped':
-        case 'groupedListStyle':
-            return styles.groupedList;
-        case 'inset':
-        case 'insetListStyle':
-            return styles.insetList;
-        case 'insetGrouped':
-        case 'insetGroupedListStyle':
-            return styles.insetGroupedList;
-        default:
-            return styles.defaultList;
-    }
-};
+    return (
+        <ContentLayoutContext.Provider value={{ unboundedHeight: true }}>
+            {sections.length > 0 ? (
+                <SectionList
+                    {...sharedProps}
+                    sections={sections.map((section, index) => {
+                        const children = readDescriptorProperty<ViewDescriptor[]>(section, 'views');
+                        return {
+                            key: descriptorKey(section, index),
+                            title: readDescriptorProperty<string>(section, 'title'),
+                            data: Array.isArray(children) ? children : [],
+                        };
+                    })}
+                    stickySectionHeadersEnabled={listStyle === 'plain' && Platform.OS === 'ios'}
+                    renderSectionHeader={({ section: { title } }) => title ? (
+                        <View style={[styles.sectionHeader, grouped && styles.groupedHeader, { backgroundColor }]}>
+                            <Text style={[styles.sectionTitle, { color: dark ? '#fff' : '#1c1c1e' }]}>{title}</Text>
+                        </View>
+                    ) : null}
+                />
+            ) : <FlatList {...sharedProps} data={views} />}
+        </ContentLayoutContext.Provider>
+    );
+}
 
 const styles = StyleSheet.create({
-    sectionHeader: {
-        backgroundColor: '#f8f8f8',
-        padding: 10,
-    },
-    sectionTitle: {
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    plainList: {
-        backgroundColor: 'transparent',
-    },
-    groupedList: {
-        backgroundColor: '#f8f8f8',
-    },
-    insetList: {
-        backgroundColor: 'transparent',
-        margin: 10,
-    },
-    insetGroupedList: {
-        backgroundColor: '#f8f8f8',
-        margin: 10,
-    },
-    defaultList: {
-        backgroundColor: 'transparent',
-    },
+    viewport: { alignSelf: 'stretch', flexGrow: 1, flexShrink: 1 },
+    inset: { marginHorizontal: 12, borderRadius: 10, overflow: 'hidden' },
+    row: { paddingHorizontal: 12, paddingVertical: 8, alignItems: 'flex-start' },
+    sidebarRow: { paddingVertical: 6 },
+    separator: { height: StyleSheet.hairlineWidth, marginStart: 12 },
+    sectionHeader: { paddingHorizontal: 12, paddingVertical: 8 },
+    groupedHeader: { paddingTop: 16 },
+    sectionTitle: { fontSize: 16, fontWeight: '600' },
 });

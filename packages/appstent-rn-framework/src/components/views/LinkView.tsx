@@ -1,9 +1,10 @@
 import React from 'react';
-import { TouchableOpacity, Text, Linking, StyleSheet } from 'react-native';
+import { TouchableOpacity, Linking, StyleSheet } from 'react-native';
 import { ViewContent } from '../../ViewContent';
 import { descriptorKey } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
+import { TextView } from './TextView';
 
 interface LinkViewProps {
     viewContent: ViewContent;
@@ -11,7 +12,7 @@ interface LinkViewProps {
 
 export const LinkView: React.FC<LinkViewProps> = ({ viewContent }) => {
     const url = viewContent.get<string>('url');
-    const title = viewContent.get<string>('text') ?? viewContent.get<string>('title') ?? '';
+    const title = viewContent.get<string>('title');
     const content = viewContent.get<ViewDescriptor | ViewDescriptor[]>('content');
 
     const handlePress = async () => {
@@ -34,7 +35,7 @@ export const LinkView: React.FC<LinkViewProps> = ({ viewContent }) => {
             )) : content ? (
                 <AppstentView viewContent={content} />
             ) : (
-                <Text style={styles.text}>{title}</Text>
+                <TextView viewContent={viewContent} fallbackText={title} defaultStyle={styles.text} />
             )}
         </TouchableOpacity>
     );

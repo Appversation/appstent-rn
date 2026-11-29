@@ -48,6 +48,8 @@ Each section can be assigned in a separate agent conversation. Start with the pa
 
 [view wrapper](../packages/appstent-rn-framework/src/components/AppstentView.tsx), [stack](../packages/appstent-rn-framework/src/components/views/StackContentView.tsx), [grid](../packages/appstent-rn-framework/src/components/views/GridContentView.tsx), [list](../packages/appstent-rn-framework/src/components/views/ListContentView.tsx).
 
+**RN verification.** The 12 shared layout fixtures passed on the iOS 27.0 simulator and the Android 13 emulator in Expo Go SDK 54. Native layout events confirmed a 280 × 72 framed background, 16-point stack gaps, 154-point vertical grid tracks, 84-point horizontal grid tracks, 72/116/96-point mixed tracks, and a 320 × 240 list viewport, within native pixel rounding. Unframed viewports now receive the stack's finite size, which corrected zero-width lists on Android. Supplemental captures verified circle clipping with a separate corner radius and overlay. Real swipes changed the visible rows in the list, horizontal grid, and vertical stack on both platforms. These runs covered native React Native layout and paint. They did not exercise standalone SDK linking or compare blur and shadow rendering across OS versions.
+
 ### 6. Actions, accessibility, navigation, and motion
 
 **Finding.** The root callback receives the action payload without the handler name and is lost at nested render boundaries. Shared enabled state, accessibility fields, and data-backed visibility are unwired. Custom navigation reads `customView` where the schema expects `customViewName`. The tab autorotation timer updates local state without selecting a route. Entrance motion is absent.

@@ -1,5 +1,4 @@
 import React, { useContext, useMemo } from 'react';
-import { View, StyleSheet } from 'react-native';
 import { ViewContent } from '../ViewContent';
 import { ContentScopeContext, useContentScope, useViewContentSnapshot } from '../useViewContent';
 import type { ViewDescriptor } from '../types/ViewContent';
@@ -23,14 +22,15 @@ import { IncludedView } from './views/IncludedView';
 import { ProgressView } from './views/ProgressView';
 import { ContentDataContext, type ContentImageResolver } from '../providers/ContentDataContext';
 import type { CustomContentDataProvider } from '../providers/CustomContentDataProvider';
-import { ContentFormatUtil } from '../utils/ContentFormatUtil';
-
-const leafTypesWithFrames = new Set(['text', 'image', 'video', 'webView', 'gradientView', 'progressView']);
+import { ContentStyleContext, createContentStyle, type DesignTokenDocument } from '../providers/ContentStyleContext';
+import { StyledContent } from './StyledContent';
 
 interface AppstentViewProps {
     viewContent: ViewContent | ViewDescriptor | null | undefined;
     customDataProvider?: CustomContentDataProvider;
     resolveImageSource?: ContentImageResolver;
+    /** DTCG token document inherited by nested content and includes. */
+    designTokens?: DesignTokenDocument;
     tapHandler?: (data: any) => void;
 }
 
@@ -38,6 +38,7 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     viewContent: descriptor,
     customDataProvider,
     resolveImageSource,
+    designTokens,
     tapHandler
 }) => {
     const viewContent = useMemo(
@@ -46,6 +47,9 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     );
     const { hasContent } = useViewContentSnapshot(viewContent);
     const scope = useContentScope(viewContent);
+    const inheritedStyle = useContext(ContentStyleContext);
+    const style = useMemo(() => designTokens ? createContentStyle(designTokens) : inheritedStyle,
+        [designTokens, inheritedStyle]);
     const inheritedData = useContext(ContentDataContext);
     const contentData = useMemo(() => !customDataProvider && !resolveImageSource ? inheritedData : ({
         dataProvider: customDataProvider ?? inheritedData.dataProvider,
@@ -63,7 +67,7 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     if (objectTypeStr === 'included') {
         return (
             <ContentDataContext.Provider value={contentData}>
-                <IncludedView viewContent={viewContent} tapHandler={tapHandler} />
+                <IncludedView viewContent={viewContent} designTokens={designTokens} tapHandler={tapHandler} />
             </ContentDataContext.Provider>
         );
     }
@@ -79,7 +83,7 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
             case 'divider':
                 return <Divider />;
             case 'spacer':
-                return <SpacerView viewContent={viewContent} />;
+                return <SpacerView />;
             case 'text':
                 return <TextView viewContent={viewContent} />;
             case 'link':
@@ -135,25 +139,18 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
         return null;
     }
 
-    const leafFrame = leafTypesWithFrames.has(objectTypeStr);
-    const width = leafFrame ? ContentFormatUtil.literalNumber(viewContent.get('width')) : undefined;
-    const height = leafFrame ? ContentFormatUtil.literalNumber(viewContent.get('height')) : undefined;
-    const backgroundColor = leafFrame ? ContentFormatUtil.colorFromString(viewContent.get('backgroundColor')) : undefined;
-    const fillsHeight = objectTypeStr === 'webView' || objectTypeStr === 'gradientView';
-    const hasIntrinsicFrame = height !== undefined || (width !== undefined && !fillsHeight);
-    const alignSelf = objectTypeStr === 'image' && width === undefined && height === undefined ? 'stretch' : undefined;
-    const justifyContent = objectTypeStr === 'text' && height !== undefined ? 'center' : undefined;
     return (
         <ContentDataContext.Provider value={contentData}>
             <ContentScopeContext.Provider value={scope}>
-                <View
-                    style={[hasIntrinsicFrame ? undefined : styles.container, {
-                        width, height, backgroundColor, alignSelf, justifyContent,
-                    }]}
-                    onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
-                >
-                    {view}
-                </View>
+                <ContentStyleContext.Provider value={style}>
+                    <StyledContent
+                        content={viewContent}
+                        onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
+                        renderOverlay={overlay => <AppstentView viewContent={overlay} />}
+                    >
+                        {view}
+                    </StyledContent>
+                </ContentStyleContext.Provider>
             </ContentScopeContext.Provider>
         </ContentDataContext.Provider>
     );
@@ -225,12 +222,6 @@ const customView = (viewContent: ViewContent) => {
     }
     return null;
 };
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-});
 
 // Custom providers
 let customViewProvider: CustomViewProvider | null = null;

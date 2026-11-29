@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Platform, View, StyleSheet } from 'react-native';
 import Video from 'react-native-video';
 import { ViewContent } from '../../ViewContent';
-import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
+import { useContentStyle } from '../../providers/ContentStyleContext';
+import { ContentFrameContext } from '../ContentLayout';
 
 interface VideoViewProps {
     viewContent: ViewContent;
@@ -16,8 +17,10 @@ export const VideoView: React.FC<VideoViewProps> = ({ viewContent }) => {
     const legacySource = viewContent.get('source') === undefined && viewContent.get('url') !== undefined;
     const controls = viewContent.get<boolean>('showPlaybackControls', 'controls') ?? legacySource;
     const resizeMode = viewContent.get('scalingMode') === 'scaledToFill' ? 'cover' : 'contain';
-    const width = ContentFormatUtil.literalNumber(viewContent.get('width'));
-    const height = ContentFormatUtil.literalNumber(viewContent.get('height'));
+    const style = useContentStyle();
+    const frame = useContext(ContentFrameContext);
+    const { width, height } = frame ?? { width: style.number(viewContent.get('width')),
+        height: style.number(viewContent.get('height')) };
 
     if (!source) {
         return null;

@@ -3,10 +3,13 @@ import { I18nManager, Text, type TextStyle } from 'react-native';
 import { ViewContent } from '../../ViewContent';
 import { ContentDataContext } from '../../providers/ContentDataContext';
 import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
+import { ContentAppearanceContext, useContentStyle } from '../../providers/ContentStyleContext';
 import { renderInlineMarkdown } from './InlineMarkdown';
 
 interface TextViewProps {
     viewContent: ViewContent;
+    fallbackText?: string;
+    defaultStyle?: TextStyle;
 }
 
 const semanticSizes = new Map([
@@ -35,11 +38,13 @@ const fontWeights = new Map<string, TextStyle['fontWeight']>([
     ['black', '900'],
 ]);
 
-export const TextView: React.FC<TextViewProps> = ({ viewContent }) => {
+export const TextView: React.FC<TextViewProps> = ({ viewContent, fallbackText, defaultStyle }) => {
     const { dataProvider } = useContext(ContentDataContext);
+    const contentStyle = useContentStyle();
+    const appearance = useContext(ContentAppearanceContext);
     const field = viewContent.get<string>('dynamicText');
     const dynamicText = field ? dataProvider?.stringForFieldName(field) : undefined;
-    const text = dynamicText ?? (viewContent.get<string>('previewText') || viewContent.get<string>('text'));
+    const text = dynamicText ?? (viewContent.get<string>('previewText') || viewContent.get<string>('text')) ?? fallbackText;
     if (!text) return null;
 
     const alignment = viewContent.get<string>('textAlignment');
@@ -49,23 +54,24 @@ export const TextView: React.FC<TextViewProps> = ({ viewContent }) => {
         : alignment === 'trailing' ? trailing
         : alignment === 'leading' ? leading
         : viewContent.get<TextStyle['textAlign']>('textAlign') ?? leading;
-    const font = viewContent.get<string>('font') ?? 'body';
+    const font = contentStyle.string(viewContent.get('font')) ?? appearance.font ?? 'body';
     const semanticSize = semanticSizes.get(font);
-    const authoredSize = ContentFormatUtil.literalNumber(viewContent.get('fontSize'));
+    const authoredSize = contentStyle.number(viewContent.get('fontSize')) ?? appearance.fontSize;
     const hasExplicitSize = authoredSize !== undefined && authoredSize > 0;
     const fontSize = hasExplicitSize ? authoredSize : semanticSize ?? 17;
     const emphasis = viewContent.getArray<string>('textEmphasis');
-    const weight = fontWeights.get(viewContent.get<string>('fontWeight') ?? '');
+    const weight = fontWeights.get(contentStyle.string(viewContent.get('fontWeight')) ?? appearance.fontWeight ?? '');
     const lineLimit = ContentFormatUtil.literalNumber(viewContent.get('lineLimit'));
     const style: TextStyle = {
-        color: ContentFormatUtil.colorFromString(viewContent.get('foregroundColor', 'color')),
+        ...defaultStyle,
+        color: contentStyle.color(viewContent.get('foregroundColor', 'color')) ?? appearance.foregroundColor ?? defaultStyle?.color,
         fontSize,
         lineHeight: Math.round(fontSize * 1.25),
         includeFontPadding: false,
         fontFamily: semanticSize === undefined && hasExplicitSize && !font.startsWith('{') ? font : undefined,
         fontWeight: emphasis.includes('bold') ? 'bold' : weight ?? (font === 'headline' ? 'bold' : undefined),
         fontStyle: emphasis.includes('italic') ? 'italic' : undefined,
-        textDecorationLine: emphasis.includes('underline') ? 'underline' : undefined,
+        textDecorationLine: emphasis.includes('underline') ? 'underline' : defaultStyle?.textDecorationLine,
         textAlign,
     };
 
