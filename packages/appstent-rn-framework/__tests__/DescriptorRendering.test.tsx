@@ -115,7 +115,7 @@ test.each(['ios', 'android'] as const)('resolves nested %s overrides across cont
             },
             {
                 type: 'navigationView',
-                toolbarViews: [{ type: 'text', text: 'Toolbar', 'android:text': null }],
+                toolbarViews: [{ type: 'text', text: 'Toolbar', width: 120, 'android:width': null }],
                 views: [{ type: 'navigationLink', triggerView, route: 'details' }],
             },
         ],
@@ -174,7 +174,8 @@ test('keeps custom payloads intact and resolves canonical keys before aliases wi
     expect(content.get('textAlignment')).toBe('center');
     expect(content.get('isEnabled')).toBe(false);
     expect(content.get('customNull')).toBeNull();
-    expect(content.get('tapHandlerData')).toBe(payload);
+    expect(content.descriptor.tapHandlerData).toBe(payload);
+    expect(content.get('tapHandlerData')).toEqual({ type: 'custom-data', schemaVersion: 'any', text: 'raw' });
 });
 
 test('keeps unversioned decoding permissive and reports invalid versioned fields at their descriptor paths', () => {
@@ -201,6 +202,44 @@ test('keeps unversioned decoding permissive and reports invalid versioned fields
             ]),
         });
     }
+});
+
+test.each(['ios', 'android'] as const)('validates both versioned platform profiles on %s', platform => {
+    jest.replaceProperty(Platform, 'OS', platform);
+    const text = { schemaVersion: '1.0.0', type: 'text', text: 'Base' };
+    const invalid: [ViewDescriptor, string][] = [
+        [{ ...text, 'ios:text': 123 }, '/ios:text'],
+        [{ ...text, 'android:text': 123 }, '/android:text'],
+        [{ ...text, 'ios:text': null }, '/ios:text'],
+        [{ ...text, shadow: { radius: 2, 'android:radius': false } }, '/shadow/android:radius'],
+        [{ schemaVersion: '1.0.0', type: 'vStack', views: [], 'ios:views': [
+            { type: 'text', text: 'Child', 'ios:text': false },
+        ] }, '/ios:views/0/ios:text'],
+        [{ schemaVersion: '1.0.0', type: 'tabbedView', tabs: [
+            { tabContent: text, 'android:title': 123 },
+        ] }, '/tabs/0/android:title'],
+        [{ ...text, 'android:type': 'progressView', label: [] }, '/label'],
+    ];
+    for (const [document, path] of invalid) {
+        expect(() => ViewContent.fromDescriptor(document)).toThrow(path);
+    }
+    const localized = ViewContent.fromDescriptor({ ...text, 'ios:text': 'Apple', 'android:text': 'Android' });
+    expect(localized.get('text')).toBe(platform === 'ios' ? 'Apple' : 'Android');
+    const nested = ViewContent.fromDescriptor({
+        ...text, width: 12, [`${platform}:width`]: null,
+        textAlignment: 'leading', [`${platform}:text_alignment`]: 'trailing',
+        shadow: { radius: 2, [`${platform}:radius`]: 8 },
+    });
+    expect(nested.get('width')).toBeNull();
+    expect(nested.get('text')).toBe('Base');
+    expect(nested.get('textAlignment')).toBe('trailing');
+    expect(nested.get('shadow')).toEqual({ radius: 8 });
+    expect(nested.descriptor.shadow).toEqual({ radius: 2, [`${platform}:radius`]: 8 });
+    expect(() => ViewContent.fromDescriptor({ type: 'text', text: 'Legacy', 'android:text': 123 })).not.toThrow();
+    expect(() => ViewContent.fromDescriptor({
+        schemaVersion: '1.0.0', type: 'custom', customViewName: 'Card',
+        'android:customPayload': { schemaVersion: 'provider-owned', 'ios:text': 123 },
+    })).not.toThrow();
 });
 
 

@@ -1,36 +1,21 @@
 import Ajv, { type ValidateFunction } from 'ajv';
 import { Platform } from 'react-native';
 import schema from './ViewContent.schema.json'; // AppstentAuthor/Shared/ViewContent.schema.json
+import { canonicalProperty, platformPropertyKeys, propertySource, resolvePlatformValue, versionedContentIssues, versionedNodeSchema } from './ViewContentPlatformValidation';
 import type { ViewDescriptor } from './types/ViewContent';
 
-const aliases: Readonly<Record<string, string>> = {
-    textAlignment: 'text_alignment',
-    percentWidth: 'percent_width',
-    percentHeight: 'percent_height',
-    minWidth: 'min_width',
-    maxWidth: 'max_width',
-    minHeight: 'min_height',
-    maxHeight: 'max_height',
-    overlayView: 'overlay_view',
-};
-
-function ownValue(descriptor: ViewDescriptor, key: string): unknown {
-    return Object.prototype.hasOwnProperty.call(descriptor, key) ? descriptor[key] : undefined;
-}
+// Children retain their authored keys for the next descriptor's validation.
+const descriptorSlots = new Set([
+    'views', 'toolbarViews', 'triggerView', 'overlayView', 'label', 'content',
+    'sections', 'tabs', 'tabContent', 'icon', 'includedContent',
+]);
 
 export function readDescriptorProperty<T>(descriptor: ViewDescriptor, key: string, legacyKey?: string): T | undefined {
-    const alias = legacyKey ?? ownValue(aliases, key);
-    const platform = Platform.OS;
-    const resolve = (prefix: string) => {
-        const value = ownValue(descriptor, prefix + key);
-        return alias ? value ?? ownValue(descriptor, prefix + alias) ?? value : value;
-    };
-
-    if (key !== 'nodeId' && key !== 'schemaVersion' && (platform === 'ios' || platform === 'android')) {
-        const override = resolve(platform + ':');
-        if (override !== undefined && override !== null) return override as T;
-    }
-    return resolve('') as T | undefined;
+    const canonical = canonicalProperty(key);
+    const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined;
+    const source = propertySource(descriptor, canonical, platform, legacyKey);
+    const value = source === undefined ? undefined : descriptor[source];
+    return (descriptorSlots.has(canonical) ? value : resolvePlatformValue(value, platform)) as T | undefined;
 }
 
 export function descriptorKey(descriptor: ViewDescriptor | null | undefined, index: number): string {
@@ -56,104 +41,29 @@ export class ViewDescriptorError extends Error {
     }
 }
 
-let validateVersionedNode: ValidateFunction | undefined;
+const propertyKeys = platformPropertyKeys(schema.definitions);
+let schemaValidator: ValidateFunction | undefined;
 
-function versionedNodeValidator(): ValidateFunction {
-    if (validateVersionedNode) return validateVersionedNode;
-
-    const { viewContent, versionedViewContentRules, typeSpecificViewContent } = schema.definitions;
-    // Use the authoring rules for each node and visit child views separately to
-    // apply platform overrides and avoid validating the same subtree through several schema refs.
-    validateVersionedNode = new Ajv({ allErrors: true, jsonPointers: true }).compile({
-        ...viewContent,
-        allOf: [{ $ref: '#/definitions/versionedViewContentRules' }],
-        definitions: {
-            ...schema.definitions,
-            viewContent: { type: 'object' },
-            versionedViewContent: { type: 'object' },
-            versionedViewContentRules,
-            typeSpecificViewContent: {
-                allOf: typeSpecificViewContent.oneOf.flatMap(({ properties }) => properties ? [{
-                    if: { required: ['type'], properties: { type: properties.type } },
-                    then: { properties },
-                }] : []),
-            },
-        },
-    });
-    return validateVersionedNode;
+function schemaIssues(document: unknown) {
+    schemaValidator ??= new Ajv({ allErrors: true, jsonPointers: true, format: 'full' }).compile(versionedNodeSchema(schema));
+    if (schemaValidator(document)) return [];
+    return (schemaValidator.errors ?? []).map(error => ({
+        instancePath: error.dataPath,
+        keyword: error.keyword,
+        message: error.message ?? error.keyword,
+        missingProperty: 'missingProperty' in error.params ? error.params.missingProperty : undefined,
+    }));
 }
 
 export function decodeViewDescriptor(value: unknown): ViewDescriptor {
     if (!isDescriptor(value)) return {};
 
-    const issues: ViewDescriptorIssue[] = [];
-    visit(value, '', false, issues);
+    const issues = versionedContentIssues(value, propertyKeys, schemaIssues).map(issue => ({
+        path: issue.instancePath,
+        message: issue.keyword === 'const' && issue.instancePath.endsWith('/schemaVersion')
+            ? `must be the supported schema version "${schema['x-appstent-contractVersion']}"`
+            : issue.message,
+    }));
     if (issues.length > 0) throw new ViewDescriptorError(issues);
     return value;
-}
-
-function visit(node: unknown, path: string, inheritedVersion: boolean, issues: ViewDescriptorIssue[]): void {
-    if (!isDescriptor(node)) return;
-
-    const versioned = inheritedVersion || Object.prototype.hasOwnProperty.call(node, 'schemaVersion');
-    const read = (key: string) => readDescriptorProperty<unknown>(node, key);
-    if (versioned) {
-        const keys = new Set(Object.keys(node).concat(Object.keys(aliases)));
-        for (const key of Object.keys(node)) {
-            if (key.startsWith(Platform.OS + ':')) keys.add(key.slice(Platform.OS.length + 1));
-        }
-        const effectiveNode = Object.fromEntries(Array.from(keys, key => [key, read(key)]));
-        for (const [key, fields] of [['sections', ['title', 'views']], ['tabs', ['title', 'tabContent', 'icon']]] as const) {
-            const entries = effectiveNode[key];
-            if (Array.isArray(entries)) {
-                effectiveNode[key] = entries.map(entry => isDescriptor(entry) ? {
-                    ...entry,
-                    ...Object.fromEntries(fields.map(field => [field, readDescriptorProperty(entry, field)])),
-                } : entry);
-            }
-        }
-        const validate = versionedNodeValidator();
-        if (!validate(effectiveNode)) {
-            for (const error of validate.errors ?? []) {
-                if (error.keyword !== 'if') {
-                    const message = error.keyword === 'const' && error.dataPath === '/schemaVersion'
-                        ? `must be the supported schema version "${schema['x-appstent-contractVersion']}"`
-                        : error.message ?? error.keyword;
-                    issues.push({ path: path + error.dataPath, message });
-                }
-            }
-        }
-    }
-
-    for (const key of ['views', 'toolbarViews', 'label', 'content']) {
-        const children = read(key);
-        if (Array.isArray(children)) {
-            children.forEach((child, index) => visit(child, `${path}/${key}/${index}`, versioned, issues));
-        } else if (key === 'content') {
-            visit(children, path + '/content', versioned, issues);
-        }
-    }
-    for (const key of ['triggerView', 'overlayView', 'overlay_view']) {
-        const child = read(key);
-        if (key === 'overlay_view' && child === read('overlayView')) continue;
-        visit(child, path + '/' + key, versioned, issues);
-    }
-    const sections = read('sections');
-    if (Array.isArray(sections)) {
-        sections.forEach((section, index) => {
-            const views = isDescriptor(section) && readDescriptorProperty(section, 'views');
-            if (Array.isArray(views)) {
-                views.forEach((child, childIndex) => visit(child, `${path}/sections/${index}/views/${childIndex}`, versioned, issues));
-            }
-        });
-    }
-    const tabs = read('tabs');
-    if (Array.isArray(tabs)) {
-        tabs.forEach((tab, index) => {
-            if (!isDescriptor(tab)) return;
-            for (const key of ['tabContent', 'icon']) {
-                visit(readDescriptorProperty(tab, key), `${path}/tabs/${index}/${key}`, versioned, issues);
-            }
-        });
-    }
 }
