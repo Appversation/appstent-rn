@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React from 'react';
 import { WebView } from 'react-native-webview';
 import { ViewContent } from '../../ViewContent';
 
@@ -7,23 +7,15 @@ interface WebContentViewProps {
 }
 
 export const WebContentView: React.FC<WebContentViewProps> = ({ viewContent }) => {
-    const webViewRef = useRef<WebView>(null);
-    const url = viewContent.get<string>('url');
-
-    useEffect(() => {
-        if (url && webViewRef.current) {
-            webViewRef.current.reload();
-        }
-    }, [url]);
-
-    if (!url) {
+    const source = viewContent.get<string>('source', 'url');
+    if (!source) {
         return null;
     }
 
+    const embedded = viewContent.get('sourceType') === 'embedded';
     return (
         <WebView
-            ref={webViewRef}
-            source={{ uri: url }}
+            source={embedded ? { html: source } : { uri: source }}
             style={{ flex: 1 }}
             onError={(syntheticEvent) => {
                 const { nativeEvent } = syntheticEvent;

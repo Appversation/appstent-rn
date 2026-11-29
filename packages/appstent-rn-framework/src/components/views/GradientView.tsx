@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { ViewContent } from '../../ViewContent';
 import { descriptorKey } from '../../ViewDescriptor';
@@ -12,17 +12,26 @@ interface GradientViewProps {
 }
 
 export const GradientView: React.FC<GradientViewProps> = ({ viewContent }) => {
-    const colors = viewContent.get<Array<string>>('colors') || [];
-    const startPoint = viewContent.get<string>('startPoint') || 'top';
-    const endPoint = viewContent.get<string>('endPoint') || 'bottom';
+    const colors = viewContent.getArray<unknown>('colors')
+        .map(ContentFormatUtil.colorFromString)
+        .filter((color): color is string => color !== undefined);
     const content = viewContent.get<ViewDescriptor | ViewDescriptor[]>('content');
 
-    if (colors.length === 0) {
+    if (colors.length === 0 || (viewContent.get('gradientType') ?? 'linear') !== 'linear') {
         return null;
     }
 
-    const start = ContentFormatUtil.unitPointFromString(startPoint) || { x: 0, y: 0 };
-    const end = ContentFormatUtil.unitPointFromString(endPoint) || { x: 0, y: 1 };
+    const start = ContentFormatUtil.unitPointFromString(viewContent.get<string>('startPoint') ?? 'leading')
+        ?? { x: 0, y: 0.5 };
+    const end = ContentFormatUtil.unitPointFromString(viewContent.get<string>('endPoint') ?? 'trailing')
+        ?? { x: 1, y: 0.5 };
+    const children = Array.isArray(content) ? content.map((child, index) => (
+        <AppstentView key={descriptorKey(child, index)} viewContent={child} />
+    )) : content && <AppstentView viewContent={content} />;
+
+    if (colors.length === 1) {
+        return <View style={[styles.container, { backgroundColor: colors[0] }]}>{children}</View>;
+    }
 
     return (
         <LinearGradient
@@ -31,9 +40,7 @@ export const GradientView: React.FC<GradientViewProps> = ({ viewContent }) => {
             end={end}
             style={styles.container}
         >
-            {Array.isArray(content) ? content.map((child, index) => (
-                <AppstentView key={descriptorKey(child, index)} viewContent={child} />
-            )) : <AppstentView viewContent={content} />}
+            {children}
         </LinearGradient>
     );
 };

@@ -264,8 +264,8 @@ export class ViewContent {
         this.listeners.forEach(listener => listener());
     }
 
-    get<T>(key: string): T | undefined {
-        return readDescriptorProperty<T>(this.viewDescriptor, key);
+    get<T>(key: string, legacyKey?: string): T | undefined {
+        return readDescriptorProperty<T>(this.viewDescriptor, key, legacyKey);
     }
 
     getArray<T>(key: string): T[] {

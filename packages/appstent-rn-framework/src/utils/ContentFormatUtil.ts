@@ -1,4 +1,4 @@
-import { ColorValue } from 'react-native';
+import { processColor } from 'react-native';
 
 const unitPoints = new Map([
     ['topLeading', { x: 0, y: 0 }],
@@ -14,16 +14,22 @@ const unitPoints = new Map([
 ]);
 
 export class ContentFormatUtil {
+    static literalNumber(value: unknown): number | undefined {
+        return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+    }
+
     static unitPointFromString(value: string): { x: number; y: number } | undefined {
         const point = unitPoints.get(value);
         return point && { ...point };
     }
 
-    static colorFromString(colorString: string): ColorValue | undefined {
-        if (colorString.startsWith('#')) {
-            return colorString;
-        }
-        return undefined; // React Native handles named colors automatically
+    static colorFromString(colorString: unknown): string | undefined {
+        if (typeof colorString !== 'string') return undefined;
+        // ViewContent uses #AARRGGBB. React Native expects #RRGGBBAA.
+        const color = /^#[0-9a-f]{8}$/i.test(colorString)
+            ? '#' + colorString.slice(3) + colorString.slice(1, 3)
+            : colorString;
+        return processColor(color) == null ? undefined : color;
     }
 
     static alignmentFromString(alignmentString: string): 'flex-start' | 'center' | 'flex-end' | undefined {

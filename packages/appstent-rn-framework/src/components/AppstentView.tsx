@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ViewContent } from '../ViewContent';
 import { ContentScopeContext, useContentScope, useViewContentSnapshot } from '../useViewContent';
@@ -20,16 +20,24 @@ import { DisclosureGroupContentView } from './views/DisclosureGroupContentView';
 import { MenuContentView } from './views/MenuContentView';
 import { GradientView } from './views/GradientView';
 import { IncludedView } from './views/IncludedView';
+import { ProgressView } from './views/ProgressView';
+import { ContentDataContext, type ContentImageResolver } from '../providers/ContentDataContext';
+import type { CustomContentDataProvider } from '../providers/CustomContentDataProvider';
+import { ContentFormatUtil } from '../utils/ContentFormatUtil';
+
+const leafTypesWithFrames = new Set(['text', 'image', 'video', 'webView', 'gradientView', 'progressView']);
 
 interface AppstentViewProps {
     viewContent: ViewContent | ViewDescriptor | null | undefined;
-    customDataProvider?: any;
+    customDataProvider?: CustomContentDataProvider;
+    resolveImageSource?: ContentImageResolver;
     tapHandler?: (data: any) => void;
 }
 
 export const AppstentView: React.FC<AppstentViewProps> = ({
     viewContent: descriptor,
     customDataProvider,
+    resolveImageSource,
     tapHandler
 }) => {
     const viewContent = useMemo(
@@ -38,6 +46,11 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     );
     const { hasContent } = useViewContentSnapshot(viewContent);
     const scope = useContentScope(viewContent);
+    const inheritedData = useContext(ContentDataContext);
+    const contentData = useMemo(() => !customDataProvider && !resolveImageSource ? inheritedData : ({
+        dataProvider: customDataProvider ?? inheritedData.dataProvider,
+        resolveImageSource: resolveImageSource ?? inheritedData.resolveImageSource,
+    }), [customDataProvider, resolveImageSource, inheritedData]);
     if (!hasContent) {
         return null;
     }
@@ -48,7 +61,11 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     }
 
     if (objectTypeStr === 'included') {
-        return <IncludedView viewContent={viewContent} customDataProvider={customDataProvider} tapHandler={tapHandler} />;
+        return (
+            <ContentDataContext.Provider value={contentData}>
+                <IncludedView viewContent={viewContent} tapHandler={tapHandler} />
+            </ContentDataContext.Provider>
+        );
     }
 
     const handlePress = () => {
@@ -87,19 +104,16 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
                 return <StackContentView
                     viewContent={viewContent}
                     direction={StackDirection.X}
-                    dataProvider={customDataProvider}
                 />;
             case 'vStack':
                 return <StackContentView
                     viewContent={viewContent}
                     direction={StackDirection.Y}
-                    dataProvider={customDataProvider}
                 />;
             case 'zStack':
                 return <StackContentView
                     viewContent={viewContent}
                     direction={StackDirection.Z}
-                    dataProvider={customDataProvider}
                 />;
             case 'disclosureGroup':
                 return <DisclosureGroupContentView viewContent={viewContent} />;
@@ -109,6 +123,8 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
                 return customView(viewContent);
             case 'gradientView':
                 return <GradientView viewContent={viewContent} />;
+            case 'progressView':
+                return <ProgressView viewContent={viewContent} />;
             default:
                 return null;
         }
@@ -119,15 +135,27 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
         return null;
     }
 
+    const leafFrame = leafTypesWithFrames.has(objectTypeStr);
+    const width = leafFrame ? ContentFormatUtil.literalNumber(viewContent.get('width')) : undefined;
+    const height = leafFrame ? ContentFormatUtil.literalNumber(viewContent.get('height')) : undefined;
+    const backgroundColor = leafFrame ? ContentFormatUtil.colorFromString(viewContent.get('backgroundColor')) : undefined;
+    const fillsHeight = objectTypeStr === 'webView' || objectTypeStr === 'gradientView';
+    const hasIntrinsicFrame = height !== undefined || (width !== undefined && !fillsHeight);
+    const alignSelf = objectTypeStr === 'image' && width === undefined && height === undefined ? 'stretch' : undefined;
+    const justifyContent = objectTypeStr === 'text' && height !== undefined ? 'center' : undefined;
     return (
-        <ContentScopeContext.Provider value={scope}>
-            <View
-                style={styles.container}
-                onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
-            >
-                {view}
-            </View>
-        </ContentScopeContext.Provider>
+        <ContentDataContext.Provider value={contentData}>
+            <ContentScopeContext.Provider value={scope}>
+                <View
+                    style={[hasIntrinsicFrame ? undefined : styles.container, {
+                        width, height, backgroundColor, alignSelf, justifyContent,
+                    }]}
+                    onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
+                >
+                    {view}
+                </View>
+            </ContentScopeContext.Provider>
+        </ContentDataContext.Provider>
     );
 };
 

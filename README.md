@@ -50,6 +50,10 @@ yarn start
 
 See the [SDK parity review and implementation handoff](docs/sdk-parity-review.md) for the ViewContent contract gaps and follow-up tasks.
 
+### Host data and images
+
+Pass `customDataProvider` to `AppstentView` to supply dynamic text, image, and progress values throughout the descriptor tree. Pass `resolveImageSource` to map local or system image names to React Native image sources, such as a Metro `require('./assets/banner.png')`. Return `undefined` to use the platform default. System images use SF Symbols when the iOS native module is linked and Material Icons on Android.
+
 ### Working with the Library
 
 The core library is located in `packages/appstent-rn-framework`. To make changes:

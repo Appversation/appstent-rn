@@ -18,8 +18,8 @@ function ownValue(descriptor: ViewDescriptor, key: string): unknown {
     return Object.prototype.hasOwnProperty.call(descriptor, key) ? descriptor[key] : undefined;
 }
 
-export function readDescriptorProperty<T>(descriptor: ViewDescriptor, key: string): T | undefined {
-    const alias = ownValue(aliases, key);
+export function readDescriptorProperty<T>(descriptor: ViewDescriptor, key: string, legacyKey?: string): T | undefined {
+    const alias = legacyKey ?? ownValue(aliases, key);
     const platform = Platform.OS;
     const resolve = (prefix: string) => {
         const value = ownValue(descriptor, prefix + key);
