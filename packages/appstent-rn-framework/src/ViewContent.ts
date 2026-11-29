@@ -6,8 +6,10 @@ import {
     ViewDescriptor
 } from "./types/ViewContent";
 
+import { Sha256 } from "@aws-crypto/sha256-js";
+
 import { ViewContentCache } from "./cache/ViewContentCache";
-import { decodeViewDescriptor, readDescriptorProperty } from "./ViewDescriptor";
+import { decodeViewDescriptor, isDescriptor, readDescriptorProperty } from "./ViewDescriptor";
 
 export { ViewDescriptorError, type ViewDescriptorIssue } from "./ViewDescriptor";
 
@@ -41,44 +43,91 @@ export class ViewContentRequestError extends Error {
     }
 }
 
+export interface ViewContentSnapshot {
+    readonly hasContent: boolean;
+    readonly cacheStatus: CacheStatus;
+    readonly error: Error | null;
+}
+
+interface ContentRequestContext {
+    readonly basePath: string;
+    readonly contentEnvironment: string;
+    readonly cacheScope: string;
+    fetchDocument(contentId: string, environment: string): Promise<Response>;
+}
+
+const initialSnapshot: ViewContentSnapshot = {
+    hasContent: false,
+    cacheStatus: CacheStatus.NONE,
+    error: null,
+};
+
+const includeReservedKeys = new Set(['type', 'source', 'id', 'nodeId', 'previewId', 'schemaVersion', 'includedContent']);
+
 export class ViewContent {
-    private static config: ViewContentConfig;
-    private viewDescriptor: ViewDescriptor;
-    private cache: ViewContentCache;
-    private static basePath: string;
+    private static requestContext: ContentRequestContext | undefined;
+    private static readonly configurationListeners = new Set<() => void>();
     private static readonly platformDeploymentStage: DeploymentStage = DeploymentStage.Prod;
 
-    public isLoaded: boolean = false;
-    public cacheStatus: CacheStatus = CacheStatus.NONE;
-    public error: Error | null = null;
+    private viewDescriptor: ViewDescriptor = {};
+    private readonly cache = ViewContentCache.getInstance();
+    private readonly listeners = new Set<() => void>();
+    private snapshot = initialSnapshot;
+    private pending?: Promise<void>;
+
+    readonly documentId?: string;
+    readonly requestContext?: ContentRequestContext;
+
+    static readonly getRequestContext = () => ViewContent.requestContext;
+
+    static readonly subscribeToConfiguration = (listener: () => void) => {
+        ViewContent.configurationListeners.add(listener);
+        return () => { ViewContent.configurationListeners.delete(listener); };
+    };
 
     static configure(config: ViewContentConfig): void {
-        this.config = {
-            ...config,
-            contentEnvironment: this.normalizeContentEnvironment(config.contentEnvironment)
-        };
-        this.basePath = config.basePath || 
+        const { apiKey } = config;
+        const contentEnvironment = this.normalizeContentEnvironment(config.contentEnvironment);
+        const basePath = config.basePath ||
             `https://9ikqzu1k56.execute-api.us-east-2.amazonaws.com/${this.platformDeploymentStage}/content/`;
+
+        // Old environment-only cache entries have no endpoint or account provenance.
+        // Use a new namespace and keep the API key out of persisted storage keys.
+        const hash = new Sha256();
+        hash.update(JSON.stringify([basePath, contentEnvironment, apiKey]));
+        const cacheScope = Array.from(hash.digestSync(), byte => byte.toString(16).padStart(2, '0')).join('');
+
+        if (apiKey && this.requestContext?.cacheScope === cacheScope) return;
+        this.requestContext = apiKey ? {
+            basePath,
+            contentEnvironment,
+            cacheScope,
+            fetchDocument: (contentId, environment) => fetch(basePath + contentId, {
+                method: 'GET',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'x-api-key': apiKey,
+                    'content-environment': environment,
+                },
+            }),
+        } : undefined;
+        this.configurationListeners.forEach(listener => listener());
     }
 
     static async validateContentEnvironment(contentEnvironment?: string): Promise<ContentEnvironmentValidationResult> {
-        this.assertConfigured();
-
-        const normalizedEnvironment = this.normalizeContentEnvironment(contentEnvironment || this.contentEnvironment);
-        const response = await this.fetchContent("__appstent/environment", normalizedEnvironment);
+        const request = this.configuredRequest();
+        const environment = this.normalizeContentEnvironment(contentEnvironment || request.contentEnvironment);
+        const path = '__appstent/environment';
+        const response = await request.fetchDocument(path, environment);
 
         if (response.ok) {
-            return {
-                contentEnvironment: normalizedEnvironment,
-                isValid: true,
-                status: response.status
-            };
+            return { contentEnvironment: environment, isValid: true, status: response.status };
         }
 
-        const error = await this.createRequestError(response, normalizedEnvironment, this.basePath + "__appstent/environment");
-
+        const error = await this.createRequestError(response, environment, request.basePath + path);
         return {
-            contentEnvironment: normalizedEnvironment,
+            contentEnvironment: environment,
             isValid: false,
             status: error.status,
             message: error.message
@@ -86,36 +135,62 @@ export class ViewContent {
     }
 
     static async assertContentEnvironmentIsActive(contentEnvironment?: string): Promise<void> {
-        this.assertConfigured();
-
-        const normalizedEnvironment = this.normalizeContentEnvironment(contentEnvironment || this.contentEnvironment);
-        const response = await this.fetchContent("__appstent/environment", normalizedEnvironment);
+        const request = this.configuredRequest();
+        const environment = this.normalizeContentEnvironment(contentEnvironment || request.contentEnvironment);
+        const path = '__appstent/environment';
+        const response = await request.fetchDocument(path, environment);
 
         if (!response.ok) {
-            throw await this.createRequestError(response, normalizedEnvironment, this.basePath + "__appstent/environment");
+            throw await this.createRequestError(response, environment, request.basePath + path);
         }
     }
 
-    constructor(contentId: string) {
-        this.viewDescriptor = {};
-        this.cache = ViewContentCache.getInstance();
-        this.loadContent(contentId);
+    constructor(content: string | ViewDescriptor, requestContext = ViewContent.getRequestContext()) {
+        if (typeof content === 'string') {
+            this.documentId = content;
+            this.requestContext = requestContext;
+            this.startLoad(true);
+        } else {
+            this.viewDescriptor = decodeViewDescriptor(content);
+            this.snapshot = { hasContent: true, cacheStatus: CacheStatus.CACHED, error: null };
+        }
     }
 
-    /**
-     * Create a ViewContent instance from a descriptor object (for inline/nested views)
-     * @param descriptor The view descriptor object
-     * @returns A ViewContent instance with isLoaded = true
-     */
+    /** Create loaded content from an inline descriptor. */
     static fromDescriptor(descriptor: unknown): ViewContent {
-        const instance = Object.create(ViewContent.prototype) as ViewContent;
-        instance.viewDescriptor = decodeViewDescriptor(descriptor);
-        instance.isLoaded = true;
-        instance.cacheStatus = CacheStatus.CACHED;
-        instance.error = null;
-        instance.cache = ViewContentCache.getInstance();
-        return instance;
+        return new ViewContent(isDescriptor(descriptor) ? descriptor : {});
     }
+
+    /** Apply presentation overrides to a copy of the resolved document. */
+    withIncludeOverrides(wrapper: ViewContent): ViewContent {
+        const overrides = Object.entries(wrapper.viewDescriptor).filter(([key]) => {
+            const property = key.replace(/^(ios|android):/, '');
+            return !includeReservedKeys.has(property) && !property.startsWith('__appstentPreview');
+        });
+        return ViewContent.fromDescriptor({ ...this.viewDescriptor, ...Object.fromEntries(overrides) });
+    }
+
+    get isLoaded(): boolean {
+        return this.snapshot.hasContent || this.snapshot.cacheStatus === CacheStatus.ERROR;
+    }
+
+    get cacheStatus(): CacheStatus {
+        return this.snapshot.cacheStatus;
+    }
+
+    get error(): Error | null {
+        return this.snapshot.error;
+    }
+
+    readonly getSnapshot = (): ViewContentSnapshot => this.snapshot;
+
+    readonly subscribe = (listener: () => void): (() => void) => {
+        this.listeners.add(listener);
+        return () => { this.listeners.delete(listener); };
+    };
+
+    /** Revalidate against the request configuration captured by this instance. */
+    readonly refresh = (): Promise<void> => this.startLoad(false);
 
     public get type(): string {
         const type = this.get<unknown>('type');
@@ -127,57 +202,66 @@ export class ViewContent {
         return typeof nodeId === 'string' && nodeId.length > 0 ? nodeId : undefined;
     }
 
-    private async loadContent(contentId: string): Promise<void> {
-        // Try to load from cache first
-        const cacheKey = ViewContent.cacheKey(contentId);
-        const cachedData = await this.cache.retrieve(cacheKey);
-        if (cachedData) {
-            try {
-                this.viewDescriptor = decodeViewDescriptor(JSON.parse(cachedData));
-                this.isLoaded = true;
-                this.cacheStatus = CacheStatus.CACHED;
-            } catch (error) {
-                console.error('Error decoding cached content:', error);
-            }
-        }
+    private startLoad(readCache: boolean): Promise<void> {
+        if (this.documentId === undefined) return Promise.resolve();
+        if (this.pending) return this.pending;
 
-        // Always try to update from remote
-        this.updateFromRemote(contentId);
+        this.pending = this.loadContent(this.documentId, readCache).finally(() => { this.pending = undefined; });
+        return this.pending;
     }
 
-    private async updateFromRemote(contentId: string): Promise<void> {
-        ViewContent.assertConfigured();
-
+    private async loadContent(contentId: string, readCache: boolean): Promise<void> {
+        // Defer loading until startLoad has registered the in-flight promise.
+        await Promise.resolve();
         try {
-            this.error = null;
-            this.cacheStatus = CacheStatus.UPDATING;
-            const response = await ViewContent.fetchContent(contentId);
+            const request = this.requestContext ?? ViewContent.missingConfiguration();
+            const cacheKey = `v2:${request.cacheScope}:${contentId}`;
+            if (readCache) {
+                const cachedData = await this.cache.retrieve(cacheKey);
+                if (cachedData) {
+                    const initialDescriptor = this.viewDescriptor;
+                    try {
+                        this.viewDescriptor = decodeViewDescriptor(JSON.parse(cachedData));
+                    } catch (_error) {
+                        // An unreadable cache entry can be replaced by the remote response.
+                    }
+                    if (this.viewDescriptor !== initialDescriptor) {
+                        this.publish({ hasContent: true, cacheStatus: CacheStatus.CACHED, error: null });
+                    }
+                }
+            }
 
+            if (this.cacheStatus !== CacheStatus.CACHED || !readCache) {
+                this.publish({ ...this.snapshot, cacheStatus: CacheStatus.UPDATING, error: null });
+            }
+
+            const response = await request.fetchDocument(contentId, request.contentEnvironment);
             if (!response.ok) {
                 throw await ViewContent.createRequestError(
-                    response,
-                    ViewContent.contentEnvironment,
-                    `${ViewContent.basePath}${contentId}`
+                    response, request.contentEnvironment, request.basePath + contentId,
                 );
             }
 
             const data = decodeViewDescriptor(await response.json());
-            const jsonString = JSON.stringify(data);
-            
-            // Only update and store if content has changed
-            if (jsonString !== JSON.stringify(this.viewDescriptor)) {
-                await this.cache.store(ViewContent.cacheKey(contentId), jsonString);
+            const json = JSON.stringify(data);
+            if (!this.snapshot.hasContent || json !== JSON.stringify(this.viewDescriptor)) {
+                await this.cache.store(cacheKey, json);
                 this.viewDescriptor = data;
             }
-            
-            this.cacheStatus = CacheStatus.UP_TO_DATE;
-        } catch (error) {
-            this.error = error instanceof Error ? error : new Error(String(error));
-            console.error('Error loading remote content:', this.error.message);
-            this.cacheStatus = CacheStatus.ERROR;
-        }
 
-        this.isLoaded = true;
+            this.publish({ hasContent: true, cacheStatus: CacheStatus.UP_TO_DATE, error: null });
+        } catch (error) {
+            this.publish({
+                ...this.snapshot,
+                cacheStatus: CacheStatus.ERROR,
+                error: error instanceof Error ? error : new Error(String(error)),
+            });
+        }
+    }
+
+    private publish(snapshot: ViewContentSnapshot): void {
+        this.snapshot = snapshot;
+        this.listeners.forEach(listener => listener());
     }
 
     get<T>(key: string): T | undefined {
@@ -193,14 +277,12 @@ export class ViewContent {
         ViewContentCache.getInstance().clear();
     }
 
-    private static get contentEnvironment(): string {
-        return this.config?.contentEnvironment || 'prod';
+    private static configuredRequest(): ContentRequestContext {
+        return this.requestContext ?? this.missingConfiguration();
     }
 
-    private static assertConfigured(): void {
-        if (!this.config?.apiKey) {
-            throw new Error('ViewContent not configured. Call ViewContent.configure() first.');
-        }
+    private static missingConfiguration(): never {
+        throw new Error('ViewContent not configured. Call ViewContent.configure() first.');
     }
 
     private static normalizeContentEnvironment(value?: string): string {
@@ -211,24 +293,6 @@ export class ViewContent {
         }
 
         return normalizedValue;
-    }
-
-    private static cacheKey(contentId: string): string {
-        return `${this.contentEnvironment}:${contentId}`;
-    }
-
-    private static fetchContent(contentId: string, contentEnvironment: string = this.contentEnvironment): Promise<Response> {
-        const url = `${this.basePath}${contentId}`;
-
-        return fetch(url, {
-            method: 'GET',
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json',
-                'x-api-key': this.config.apiKey,
-                'content-environment': contentEnvironment
-            }
-        });
     }
 
     private static async createRequestError(

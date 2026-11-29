@@ -1,11 +1,13 @@
 import React from 'react';
 import { FlatList, Platform, SectionList, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { ViewContent, ViewDescriptorError, type ViewDescriptor } from '../src';
+import { CacheStatus, useViewContent, ViewContent, ViewDescriptorError, type ViewDescriptor } from '../src';
+import { ViewContentCache } from '../src/cache/ViewContentCache';
 import { AppstentView, setCustomViewProvider } from '../src/components/AppstentView';
 // Unmodified fixtures from AppstentAuthor/Audits/fixtures.
 import schemaParity from './fixtures/schema-parity.json';
 import schemaEvolution from './fixtures/schema-evolution.json';
+import includedOverrides from './fixtures/included-overrides.json';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
     require('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -38,6 +40,7 @@ jest.mock('@react-navigation/material-top-tabs', () => ({ createMaterialTopTabNa
 jest.mock('@react-navigation/native-stack', () => ({ createNativeStackNavigator: mockCreateNavigator }));
 
 let renderer: ReactTestRenderer;
+const originalFetch = globalThis.fetch;
 
 function render(descriptor: ViewDescriptor | ViewContent) {
     act(() => { renderer = create(<AppstentView viewContent={descriptor} />); });
@@ -49,6 +52,7 @@ function renderedText() {
 
 afterEach(() => {
     if (renderer) act(() => renderer.unmount());
+    globalThis.fetch = originalFetch;
     jest.restoreAllMocks();
     mockNavigate.mockClear();
 });
@@ -193,4 +197,141 @@ test('keeps unversioned decoding permissive and reports invalid versioned fields
             ]),
         });
     }
+});
+
+
+test('loads the shared include fixture in the root document scope and applies the wrapper once', async () => {
+    await ViewContentCache.getInstance().clear();
+    ViewContent.configure({ apiKey: 'fixture-key', contentEnvironment: 'qa', basePath: 'https://example.test/content/' });
+    const includedBase = {
+        type: 'text', source: 'base-asset', 'ios:source': 'ios-base-asset', nodeId: 'base',
+        text: 'Base text', foregroundColor: '#000000', padding: 1, tapHandlerData: { value: 'base' },
+    };
+    const fetchMock = jest.fn().mockResolvedValue({
+        ok: true, json: async () => includedBase,
+    });
+    fetchMock.mockResolvedValueOnce({
+        ok: true, json: async () => ({ ...includedOverrides, 'ios:source': includedOverrides.source }),
+    });
+    globalThis.fetch = fetchMock;
+    jest.replaceProperty(Platform, 'OS', 'ios');
+
+    const root = new ViewContent('include-root');
+    ViewContent.configure({ apiKey: 'other-key', contentEnvironment: 'prod', basePath: 'https://other.test/content/' });
+    const tapHandler = jest.fn();
+    await act(async () => {
+        renderer = create(<AppstentView viewContent={root} tapHandler={tapHandler} />);
+        await root.refresh();
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(
+        'https://example.test/content/conformance/included-base',
+        expect.objectContaining({
+            headers: expect.objectContaining({ 'x-api-key': 'fixture-key', 'content-environment': 'qa' }),
+        }),
+    );
+
+    const result = renderer.root.findAllByType(AppstentView).at(-1)?.props.viewContent as ViewContent;
+    expect(result.type).toBe('text');
+    expect(result.nodeId).toBe('base');
+    expect(result.get('source')).toBe('ios-base-asset');
+    expect(result.get('padding')).toBe(12);
+    expect(result.get('tapHandlerName')).toBe('includedAction');
+    expect(renderedText()).toEqual(['Wrapper override']);
+    expect(StyleSheet.flatten(renderer.root.findByType(Text).props.style).color).toBe('#C0392B');
+    const touchHandlers = renderer.root.findAll(node => typeof node.props.onTouchEnd === 'function');
+    // The native wrapper and its host node share the same handler.
+    const distinctHandlers = new Set(touchHandlers.map(node => node.props.onTouchEnd));
+    expect(distinctHandlers.size).toBe(1);
+    act(() => distinctHandlers.forEach(handler => handler()));
+    expect(tapHandler).toHaveBeenCalledTimes(1);
+    expect(tapHandler).toHaveBeenCalledWith({ value: 'base' });
+});
+
+test('stops remote include cycles within a document tree', async () => {
+    await ViewContentCache.getInstance().clear();
+    ViewContent.configure({ apiKey: 'fixture-key', basePath: 'https://example.test/content/' });
+    const fetchMock = jest.fn().mockResolvedValueOnce({
+        ok: true, json: async () => ({ type: 'vStack', views: [{ type: 'included', source: 'child' }] }),
+    }).mockResolvedValueOnce({
+        ok: true, json: async () => ({ type: 'included', source: 'root' }),
+    });
+    globalThis.fetch = fetchMock;
+
+    const root = new ViewContent('root');
+    await act(async () => {
+        renderer = create(<AppstentView viewContent={root} />);
+        await root.refresh();
+    });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        'https://example.test/content/root', 'https://example.test/content/child',
+    ]);
+    expect(renderedText()).toEqual([]);
+});
+
+test('shows cached content while revalidating, refreshes it, and retains it on failure', async () => {
+    await ViewContentCache.getInstance().clear();
+    ViewContent.configure({ apiKey: 'fixture-key', basePath: 'https://example.test/content/' });
+    const document = (text: string) => ({ ok: true, json: async () => ({ type: 'text', text }) });
+    const fetchMock = jest.fn().mockResolvedValueOnce(document('Cached'));
+    globalThis.fetch = fetchMock;
+    await new ViewContent('lifecycle').refresh();
+
+    let completeRefresh!: (value: unknown) => void;
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { completeRefresh = resolve; }));
+    const states: ReturnType<typeof useViewContent>[] = [];
+    function Host() {
+        const state = useViewContent('lifecycle');
+        states.push(state);
+        return <AppstentView viewContent={state.viewContent} />;
+    }
+    await act(async () => { renderer = create(<Host />); });
+    expect(states[0]).toMatchObject({ viewContent: null, isLoading: true });
+    expect(states.at(-1)).toMatchObject({ isLoading: false, isRefreshing: true, cacheStatus: CacheStatus.CACHED });
+    expect(renderedText()).toEqual(['Cached']);
+
+    await act(async () => { completeRefresh(document('Fresh')); });
+    expect(states.at(-1)).toMatchObject({ isRefreshing: false, cacheStatus: CacheStatus.UP_TO_DATE });
+    expect(renderedText()).toEqual(['Fresh']);
+
+    fetchMock.mockRejectedValueOnce(new Error('Offline'));
+    await act(async () => { await states.at(-1)?.refresh(); });
+    expect(states.at(-1)).toMatchObject({ error: new Error('Offline'), cacheStatus: CacheStatus.ERROR });
+    expect(renderedText()).toEqual(['Fresh']);
+
+    fetchMock.mockResolvedValueOnce(document('Recovered'));
+    await act(async () => { await states.at(-1)?.refresh(); });
+    expect(states.at(-1)).toMatchObject({ error: null, cacheStatus: CacheStatus.UP_TO_DATE });
+    expect(renderedText()).toEqual(['Recovered']);
+});
+
+test('keeps the current host view when a request from the previous configuration finishes', async () => {
+    await ViewContentCache.getInstance().clear();
+    const config = { apiKey: 'fixture-key', basePath: 'https://example.test/content/' };
+    ViewContent.configure({ ...config, contentEnvironment: 'qa' });
+    const document = (text: string) => ({ ok: true, json: async () => ({ type: 'text', text }) });
+    let completeOldRequest!: (value: unknown) => void;
+    globalThis.fetch = jest.fn()
+        .mockReturnValueOnce(new Promise(resolve => { completeOldRequest = resolve; }))
+        .mockResolvedValueOnce(document('Production'));
+    function Host() {
+        const { viewContent, isLoading } = useViewContent('same-document');
+        return isLoading ? <Text>Loading</Text> : <AppstentView viewContent={viewContent} />;
+    }
+
+    await act(async () => { renderer = create(<Host />); });
+    expect(renderedText()).toEqual(['Loading']);
+    await act(async () => { ViewContent.configure({ ...config, contentEnvironment: 'prod' }); });
+    expect(renderedText()).toEqual(['Production']);
+    await act(async () => { completeOldRequest(document('QA')); });
+    expect(renderedText()).toEqual(['Production']);
+});
+
+test('keeps legacy inline includes renderable and leaves a missing resolved source unset', () => {
+    render({
+        ...includedOverrides,
+        includedContent: { type: 'text', text: 'Inline base' },
+    });
+    expect(renderedText()).toEqual(['Wrapper override']);
+    const result = renderer.root.findAllByType(AppstentView).at(-1)?.props.viewContent as ViewContent;
+    expect(result.get('source')).toBeUndefined();
 });

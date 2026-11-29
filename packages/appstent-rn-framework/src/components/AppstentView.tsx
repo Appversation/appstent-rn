@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { ViewContent } from '../ViewContent';
+import { ContentScopeContext, useContentScope, useViewContentSnapshot } from '../useViewContent';
 import type { ViewDescriptor } from '../types/ViewContent';
 import { Divider } from './views/Divider';
 import { SpacerView } from './views/SpacerView';
@@ -35,13 +36,19 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
         () => descriptor instanceof ViewContent ? descriptor : ViewContent.fromDescriptor(descriptor),
         [descriptor]
     );
-    if (!viewContent.isLoaded) {
+    const { hasContent } = useViewContentSnapshot(viewContent);
+    const scope = useContentScope(viewContent);
+    if (!hasContent) {
         return null;
     }
 
     const objectTypeStr = viewContent.type;
     if (!objectTypeStr || !isVisible(viewContent)) {
         return null;
+    }
+
+    if (objectTypeStr === 'included') {
+        return <IncludedView viewContent={viewContent} customDataProvider={customDataProvider} tapHandler={tapHandler} />;
     }
 
     const handlePress = () => {
@@ -100,8 +107,6 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
                 return <MenuContentView viewContent={viewContent} />;
             case 'custom':
                 return customView(viewContent);
-            case 'included':
-                return <IncludedView viewContent={viewContent} />;
             case 'gradientView':
                 return <GradientView viewContent={viewContent} />;
             default:
@@ -115,13 +120,14 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     }
 
     return (
-        <View
-            style={styles.container}
-            onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
-        >
-
-            {view}
-        </View>
+        <ContentScopeContext.Provider value={scope}>
+            <View
+                style={styles.container}
+                onTouchEnd={viewContent.get<string>('tapHandlerName') ? handlePress : undefined}
+            >
+                {view}
+            </View>
+        </ContentScopeContext.Provider>
     );
 };
 

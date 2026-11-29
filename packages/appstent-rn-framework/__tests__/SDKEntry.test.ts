@@ -16,10 +16,11 @@ test('exports the SDK from the package root without registering the demo', () =>
 
     try {
         const sdk: typeof import('appstent-rn-framework') = require('appstent-rn-framework');
-        const { AppstentView, ViewContent } = sdk;
+        const { AppstentView, useViewContent, ViewContent } = sdk;
         const content = ViewContent.fromDescriptor({ type: 'text', text: 'Hello' });
 
         expect(typeof AppstentView).toBe('function');
+        expect(typeof useViewContent).toBe('function');
         expect(content.get<string>('text')).toBe('Hello');
         expect(registerComponent).not.toHaveBeenCalled();
     } finally {
