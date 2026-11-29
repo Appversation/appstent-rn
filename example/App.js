@@ -1,9 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View, Text } from 'react-native';
 import { useEffect, useState } from 'react';
-import { AppstentView } from 'appstent-rn-framework/src/components/AppstentView';
-import { ViewContent } from 'appstent-rn-framework/src/ViewContent';
-import { CacheStatus } from 'appstent-rn-framework/src/types/ViewContent';
+import { AppstentView, CacheStatus, ViewContent } from 'appstent-rn-framework';
 
 const useViewContent = (contentId) => {
   const [viewContent, setViewContent] = useState(null);

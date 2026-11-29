@@ -21,13 +21,12 @@ export const TabBarContentView: React.FC<TabBarContentViewProps> = ({ viewConten
     const rotationAngle = viewContent.get<number>('rotationAngle') || -10;
 
     useEffect(() => {
-        let timer: NodeJS.Timeout;
         if (autorotate && tabStyle === 'pageStyle') {
-            timer = setInterval(() => {
+            const timer = setInterval(() => {
                 setSelectedTab(prev => (prev < tabs.length - 1 ? prev + 1 : 0));
             }, 3000);
+            return () => clearInterval(timer);
         }
-        return () => clearInterval(timer);
     }, [autorotate, tabStyle, tabs.length]);
 
     if (tabs.length === 0) {

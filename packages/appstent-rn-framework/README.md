@@ -2,12 +2,21 @@
 
 React Native rendering framework for Appstent CMS content.
 
+## SDK imports
+
+```tsx
+import { AppstentView, ViewContent } from 'appstent-rn-framework';
+
+const content = ViewContent.fromDescriptor({ type: 'text', text: 'Hello' });
+const view = <AppstentView viewContent={content} />;
+```
+
 ## Configuration
 
 Configure the SDK once during app startup. `contentEnvironment` is optional and defaults to `prod`.
 
 ```ts
-import { ViewContent } from 'appstent-rn-framework/src/ViewContent';
+import { ViewContent } from 'appstent-rn-framework';
 
 ViewContent.configure({
   apiKey: process.env.APPSTENT_API_KEY,
@@ -26,7 +35,7 @@ ViewContent.configure({
 Host apps and CI release jobs can validate the configured content environment before shipping a build. The validation call uses the scoped `__appstent/environment` endpoint with the selected `content-environment` header.
 
 ```ts
-import { ViewContent } from 'appstent-rn-framework/src/ViewContent';
+import { ViewContent } from 'appstent-rn-framework';
 
 ViewContent.configure({
   apiKey: process.env.APPSTENT_API_KEY,

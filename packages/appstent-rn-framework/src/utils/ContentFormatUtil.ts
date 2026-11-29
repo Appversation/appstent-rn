@@ -1,6 +1,24 @@
 import { ColorValue } from 'react-native';
 
+const unitPoints = new Map([
+    ['topLeading', { x: 0, y: 0 }],
+    ['top', { x: 0.5, y: 0 }],
+    ['topTrailing', { x: 1, y: 0 }],
+    ['leading', { x: 0, y: 0.5 }],
+    ['center', { x: 0.5, y: 0.5 }],
+    ['trailing', { x: 1, y: 0.5 }],
+    ['bottomLeading', { x: 0, y: 1 }],
+    ['bottom', { x: 0.5, y: 1 }],
+    ['bottomTrailing', { x: 1, y: 1 }],
+    ['zero', { x: 0, y: 0 }],
+]);
+
 export class ContentFormatUtil {
+    static unitPointFromString(value: string): { x: number; y: number } | undefined {
+        const point = unitPoints.get(value);
+        return point && { ...point };
+    }
+
     static colorFromString(colorString: string): ColorValue | undefined {
         if (colorString.startsWith('#')) {
             return colorString;

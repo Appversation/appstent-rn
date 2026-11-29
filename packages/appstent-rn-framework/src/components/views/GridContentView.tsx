@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, Dimensions } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { ViewContent } from '../../ViewContent';
 import { AppstentView } from '../AppstentView';
 
@@ -16,31 +16,41 @@ export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent })
     const colSpacing = viewContent.get<number>('colSpacing');
     const columns = viewContent.get<Array<any>>('columns') || [];
     const rows = viewContent.get<Array<any>>('rows') || [];
+    const isVertical = gridType === 'vertical';
+    const trackCount = isVertical ? numColumns : numRows;
+    const gap = rowSpacing || colSpacing || 0;
 
     if (views.length === 0) {
         return null;
     }
 
     const renderGrid = () => {
-        if (gridType === 'vertical' || !gridType) {
-            if (numColumns) {
+        if (trackCount && Number.isInteger(trackCount) && trackCount > 0) {
+            const cellsPerGroup = Math.min(trackCount, views.length);
+            const groups = Array.from({ length: Math.ceil(views.length / cellsPerGroup) }, (_, index) => {
+                const offset = index * cellsPerGroup;
+                return views.slice(offset, offset + cellsPerGroup);
+            });
+
+            return (
+                <View style={{ flexDirection: isVertical ? 'column' : 'row', gap }}>
+                    {groups.map((group, groupIndex) => (
+                        <View key={groupIndex} style={{ flexDirection: isVertical ? 'row' : 'column', gap }}>
+                            {Array.from({ length: cellsPerGroup }, (_, index) => (
+                                <View key={index} style={styles.gridItem}>
+                                    {index < group.length && <AppstentView viewContent={group[index]} />}
+                                </View>
+                            ))}
+                        </View>
+                    ))}
+                </View>
+            );
+        }
+
+        if (isVertical) {
+            if (columns.length > 0) {
                 return (
-                    <View style={[styles.verticalGrid, { 
-                        gridTemplateColumns: `repeat(${numColumns}, 1fr)`,
-                        gap: rowSpacing || colSpacing || 0
-                    }]}>
-                        {views.map((view, index) => (
-                            <View key={index} style={styles.gridItem}>
-                                <AppstentView viewContent={view} />
-                            </View>
-                        ))}
-                    </View>
-                );
-            } else if (columns.length > 0) {
-                return (
-                    <View style={[styles.verticalGrid, {
-                        gap: rowSpacing || colSpacing || 0
-                    }]}>
+                    <View style={[styles.verticalGrid, { gap }]}>
                         {views.map((view, index) => {
                             const columnConfig = columns[index % columns.length];
                             return (
@@ -56,24 +66,9 @@ export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent })
                 );
             }
         } else {
-            if (numRows) {
+            if (rows.length > 0) {
                 return (
-                    <View style={[styles.horizontalGrid, {
-                        gridTemplateRows: `repeat(${numRows}, 1fr)`,
-                        gap: rowSpacing || colSpacing || 0
-                    }]}>
-                        {views.map((view, index) => (
-                            <View key={index} style={styles.gridItem}>
-                                <AppstentView viewContent={view} />
-                            </View>
-                        ))}
-                    </View>
-                );
-            } else if (rows.length > 0) {
-                return (
-                    <View style={[styles.horizontalGrid, {
-                        gap: rowSpacing || colSpacing || 0
-                    }]}>
+                    <View style={[styles.horizontalGrid, { gap }]}>
                         {views.map((view, index) => {
                             const rowConfig = rows[index % rows.length];
                             return (
@@ -142,7 +137,7 @@ export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent })
 
     return (
         <ScrollView 
-            horizontal={gridType !== 'vertical'} 
+            horizontal={!isVertical}
             showsHorizontalScrollIndicator={false}
             showsVerticalScrollIndicator={false}
         >

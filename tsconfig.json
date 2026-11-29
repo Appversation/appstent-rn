@@ -1,11 +1,5 @@
 {
-  "extends": "../node_modules/@react-native/typescript-config/tsconfig.json",
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "appstent-rn-framework": ["../packages/appstent-rn-framework/src"]
-    }
-  },
+  "extends": "@react-native/typescript-config/tsconfig.json",
   "exclude": [
     "node_modules",
     "babel.config.js",
@@ -16,4 +10,4 @@
     "packages/*/src/**/*",
     "example/**/*"
   ]
-} 
+}
