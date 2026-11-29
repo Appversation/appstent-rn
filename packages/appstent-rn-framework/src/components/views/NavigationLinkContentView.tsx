@@ -3,6 +3,7 @@ import { TouchableOpacity, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
 import { ViewContent } from '../../ViewContent';
+import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 
 interface NavigationLinkContentViewProps {
@@ -17,7 +18,7 @@ type ContentRoutes = {
 
 export const NavigationLinkContentView: React.FC<NavigationLinkContentViewProps> = ({ viewContent }) => {
     const navigation = useNavigation<NavigationProp<ContentRoutes>>();
-    const triggerView = viewContent.get<any>('triggerView');
+    const triggerView = viewContent.get<ViewDescriptor>('triggerView');
     const routeType = viewContent.get<string>('routeType');
     const route = viewContent.get<string>('route');
 

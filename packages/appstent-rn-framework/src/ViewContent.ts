@@ -7,6 +7,9 @@ import {
 } from "./types/ViewContent";
 
 import { ViewContentCache } from "./cache/ViewContentCache";
+import { decodeViewDescriptor, readDescriptorProperty } from "./ViewDescriptor";
+
+export { ViewDescriptorError, type ViewDescriptorIssue } from "./ViewDescriptor";
 
 enum DeploymentStage {
     Demo = 'demo',
@@ -104,17 +107,24 @@ export class ViewContent {
      * @param descriptor The view descriptor object
      * @returns A ViewContent instance with isLoaded = true
      */
-    static fromDescriptor(descriptor: ViewDescriptor): ViewContent {
+    static fromDescriptor(descriptor: unknown): ViewContent {
         const instance = Object.create(ViewContent.prototype) as ViewContent;
-        instance.viewDescriptor = descriptor || {};
+        instance.viewDescriptor = decodeViewDescriptor(descriptor);
         instance.isLoaded = true;
         instance.cacheStatus = CacheStatus.CACHED;
+        instance.error = null;
         instance.cache = ViewContentCache.getInstance();
         return instance;
     }
 
     public get type(): string {
-        return this.viewDescriptor.type || '';
+        const type = this.get<unknown>('type');
+        return typeof type === 'string' ? type : '';
+    }
+
+    public get nodeId(): string | undefined {
+        const nodeId = this.get<unknown>('nodeId');
+        return typeof nodeId === 'string' && nodeId.length > 0 ? nodeId : undefined;
     }
 
     private async loadContent(contentId: string): Promise<void> {
@@ -123,11 +133,11 @@ export class ViewContent {
         const cachedData = await this.cache.retrieve(cacheKey);
         if (cachedData) {
             try {
-                this.viewDescriptor = JSON.parse(cachedData);
+                this.viewDescriptor = decodeViewDescriptor(JSON.parse(cachedData));
                 this.isLoaded = true;
                 this.cacheStatus = CacheStatus.CACHED;
             } catch (error) {
-                console.error('Error parsing cached data:', error);
+                console.error('Error decoding cached content:', error);
             }
         }
 
@@ -151,7 +161,7 @@ export class ViewContent {
                 );
             }
 
-            const data = await response.json();
+            const data = decodeViewDescriptor(await response.json());
             const jsonString = JSON.stringify(data);
             
             // Only update and store if content has changed
@@ -171,8 +181,12 @@ export class ViewContent {
     }
 
     get<T>(key: string): T | undefined {
-        const iosKey = `ios:${key}`;
-        return (this.viewDescriptor[iosKey] ?? this.viewDescriptor[key]) as T;
+        return readDescriptorProperty<T>(this.viewDescriptor, key);
+    }
+
+    getArray<T>(key: string): T[] {
+        const value = this.get<unknown>(key);
+        return Array.isArray(value) ? value : [];
     }
 
     static clearCache(): void {

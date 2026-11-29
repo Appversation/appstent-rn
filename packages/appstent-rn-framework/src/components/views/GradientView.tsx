@@ -1,7 +1,9 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { ViewContent } from '../../ViewContent';
+import { descriptorKey } from '../../ViewDescriptor';
+import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
 
@@ -13,7 +15,7 @@ export const GradientView: React.FC<GradientViewProps> = ({ viewContent }) => {
     const colors = viewContent.get<Array<string>>('colors') || [];
     const startPoint = viewContent.get<string>('startPoint') || 'top';
     const endPoint = viewContent.get<string>('endPoint') || 'bottom';
-    const content = viewContent.get<any>('content');
+    const content = viewContent.get<ViewDescriptor | ViewDescriptor[]>('content');
 
     if (colors.length === 0) {
         return null;
@@ -29,7 +31,9 @@ export const GradientView: React.FC<GradientViewProps> = ({ viewContent }) => {
             end={end}
             style={styles.container}
         >
-            {content && <AppstentView viewContent={content} />}
+            {Array.isArray(content) ? content.map((child, index) => (
+                <AppstentView key={descriptorKey(child, index)} viewContent={child} />
+            )) : <AppstentView viewContent={content} />}
         </LinearGradient>
     );
 };

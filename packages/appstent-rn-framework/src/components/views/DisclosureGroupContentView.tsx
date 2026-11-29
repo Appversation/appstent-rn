@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { ViewContent } from '../../ViewContent';
+import { descriptorKey } from '../../ViewDescriptor';
+import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 
 interface DisclosureGroupContentViewProps {
@@ -10,8 +12,8 @@ interface DisclosureGroupContentViewProps {
 export const DisclosureGroupContentView: React.FC<DisclosureGroupContentViewProps> = ({ viewContent }) => {
     const [expanded, setExpanded] = useState(viewContent.get<boolean>('isExpanded') || false);
     const [animation] = useState(new Animated.Value(expanded ? 1 : 0));
-    const labelViews = viewContent.get<Array<any>>('label') || [];
-    const contentViews = viewContent.get<Array<any>>('content') || [];
+    const labelViews = viewContent.getArray<ViewDescriptor>('label');
+    const contentViews = viewContent.getArray<ViewDescriptor>('content');
 
     const toggleExpanded = () => {
         Animated.timing(animation, {
@@ -31,12 +33,12 @@ export const DisclosureGroupContentView: React.FC<DisclosureGroupContentViewProp
         <View style={styles.container}>
             <TouchableOpacity onPress={toggleExpanded} style={styles.labelContainer}>
                 {labelViews.map((view, index) => (
-                    <AppstentView key={index} viewContent={view} />
+                    <AppstentView key={descriptorKey(view, index)} viewContent={view} />
                 ))}
             </TouchableOpacity>
             <Animated.View style={[styles.contentContainer, { maxHeight: contentHeight }]}>
                 {contentViews.map((view, index) => (
-                    <AppstentView key={index} viewContent={view} />
+                    <AppstentView key={descriptorKey(view, index)} viewContent={view} />
                 ))}
             </Animated.View>
         </View>

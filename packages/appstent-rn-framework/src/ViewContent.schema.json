@@ -1,0 +1,1274 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://appstent.com/schemas/view-content.schema.json",
+  "title": "Appstent ViewContent",
+  "description": "Versioned authoring contract for ViewContent dynamic members used by AppstentView and its built-in renderers. Unversioned documents retain the permissive legacy required-field policy. Documents with schemaVersion 1.0.0 use the stricter type-specific contract. Unknown keys remain allowed for custom views, custom data providers, action payloads, and platform-specific overrides such as ios:<key>.",
+  "x-appstent-contractVersion": "1.0.0",
+  "x-appstent-sdkSupport": {
+    "ios": {
+      "sdk": "AppstentUI",
+      "version": "2.1.6",
+      "capabilities": [
+        "schema-parity",
+        "frame-background-order",
+        "text-alignment",
+        "stack-spacing",
+        "relative-sizing",
+        "fill-modifier-sizing",
+        "image-unframed-fit",
+        "image-bounded-fit-fill",
+        "intrinsic-stacks",
+        "arranged-stacks-finite-bounds",
+        "z-stack-child-sizing",
+        "bounded-vertical-grid",
+        "bounded-horizontal-grid",
+        "list-viewport-sizing",
+        "grid-item-bounds",
+        "list-styles",
+        "tap-propagation",
+        "actions-accessibility",
+        "included-overrides",
+        "media-flags",
+        "tabs",
+        "navigation",
+        "schema-evolution"
+      ]
+    },
+    "android": {
+      "sdk": "AppstentCompose",
+      "version": "1.10.0-rc.1",
+      "capabilities": [
+        "schema-parity",
+        "frame-background-order",
+        "text-alignment",
+        "stack-spacing",
+        "relative-sizing",
+        "fill-modifier-sizing",
+        "image-unframed-fit",
+        "image-bounded-fit-fill",
+        "intrinsic-stacks",
+        "arranged-stacks-finite-bounds",
+        "z-stack-child-sizing",
+        "bounded-vertical-grid",
+        "bounded-horizontal-grid",
+        "list-viewport-sizing",
+        "grid-item-bounds",
+        "list-styles",
+        "tap-propagation",
+        "actions-accessibility",
+        "included-overrides",
+        "media-flags",
+        "tabs",
+        "navigation",
+        "schema-evolution"
+      ]
+    }
+  },
+  "$ref": "#/definitions/viewContent",
+  "definitions": {
+    "entranceMotion": {
+      "type": "object",
+      "description": "One-shot entrance motion for text, images, and stacks. Included content can supply or override motion on its resolved root.",
+      "required": ["preset"],
+      "additionalProperties": false,
+      "properties": {
+        "preset": { "enum": ["fadeIn", "slideIn", "scaleIn", "fadeSlideIn"] },
+        "durationMs": { "type": "integer", "minimum": 1, "maximum": 10000, "default": 250 },
+        "delayMs": { "type": "integer", "minimum": 0, "maximum": 10000, "default": 0 },
+        "direction": {
+          "enum": ["top", "bottom", "left", "right"],
+          "default": "bottom",
+          "description": "Physical direction the view enters from, independent of reading direction."
+        },
+        "distance": {
+          "type": "integer", "minimum": 1, "maximum": 256, "default": 12,
+          "description": "Initial slide displacement in logical layout units."
+        },
+        "easing": { "enum": ["linear", "easeIn", "easeOut", "easeInOut"], "default": "easeOut" }
+      },
+      "if": { "properties": { "preset": { "enum": ["fadeIn", "scaleIn"] } } },
+      "then": { "not": { "anyOf": [{ "required": ["direction"] }, { "required": ["distance"] }] } }
+    },
+    "viewContent": {
+      "type": "object",
+      "additionalProperties": true,
+      "patternProperties": {
+        "^(ios|android):[A-Za-z_][A-Za-z0-9_]*$": { "$ref": "#/definitions/platformOverrideValue" }
+      },
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "description": "ViewContent contract version. Omit only for legacy content. Version 1.0.0 enables required-field validation recursively without changing unversioned documents."
+        },
+        "minimumSDKVersions": {
+          "$ref": "#/definitions/minimumSDKVersions",
+          "description": "Optional minimum renderer versions. Authoring compares these values with the selected SDK targets."
+        },
+        "requiredCapabilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Optional capability identifiers that every selected SDK must report as conformant."
+        },
+        "nodeId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable semantic identity for this rendered node. Preserve it when content, position, or included source changes."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "divider",
+            "spacer",
+            "text",
+            "link",
+            "image",
+            "video",
+            "webView",
+            "tabbedView",
+            "navigationView",
+            "navigationLink",
+            "list",
+            "grid",
+            "hStack",
+            "vStack",
+            "zStack",
+            "disclosureGroup",
+            "menu",
+            "custom",
+            "included",
+            "gradientView",
+            "progressView"
+          ]
+        },
+
+        "views": { "$ref": "#/definitions/viewContentArray" },
+        "motion": { "$ref": "#/definitions/entranceMotion" },
+        "ios:motion": { "$ref": "#/definitions/entranceMotion" },
+        "android:motion": { "$ref": "#/definitions/entranceMotion" },
+        "visibility": { "$ref": "#/definitions/visibilityRules" },
+        "fieldVisibility": { "type": "string" },
+        "tapHandlerName": { "type": "string" },
+        "tapHandlerData": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "isEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether the view and its authored actions are enabled."
+        },
+        "accessibilityLabel": {
+          "type": "string",
+          "description": "A concise description announced instead of the view's inferred label."
+        },
+        "accessibilityHint": {
+          "type": "string",
+          "description": "A short description of the result of interacting with the view."
+        },
+        "accessibilityIdentifier": {
+          "type": "string",
+          "description": "A stable identifier for accessibility and UI automation."
+        },
+        "accessibilityRole": { "$ref": "#/definitions/accessibilityRole" },
+        "accessibilityTraits": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/accessibilityRole" },
+          "uniqueItems": true,
+          "description": "Additional semantic traits applied alongside accessibilityRole."
+        },
+        "isDecorative": {
+          "type": "boolean",
+          "default": false,
+          "description": "Hides decorative media from accessibility services."
+        },
+
+        "ignoreSafeAreas": { "type": "boolean", "default": false },
+        "backgroundColor": { "$ref": "#/definitions/colorOrToken" },
+        "foregroundColor": { "$ref": "#/definitions/colorOrToken" },
+        "borderColor": { "$ref": "#/definitions/colorOrToken" },
+        "borderWidth": { "$ref": "#/definitions/numberOrToken" },
+        "cornerRadius": { "$ref": "#/definitions/numberOrToken" },
+        "padding": { "$ref": "#/definitions/numberOrToken" },
+        "font": {
+          "$ref": "#/definitions/stringOrToken",
+          "description": "SwiftUI font name/style. Built-ins: largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2. Other values are treated as custom font names when fontSize is set.",
+          "x-appstent-preferredFor": ["text", "link"],
+          "x-appstent-order": 100
+        },
+        "fontSize": {
+          "$ref": "#/definitions/numberOrToken",
+          "x-appstent-preferredFor": ["text", "link"],
+          "x-appstent-order": 110
+        },
+        "fontWeight": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["ultraLight", "thin", "light", "regular", "medium", "semibold", "bold", "heavy", "black"]
+            },
+            { "$ref": "#/definitions/designTokenReference" }
+          ],
+          "x-appstent-preferredFor": ["text", "link"],
+          "x-appstent-order": 120
+        },
+        "fixedWidth": { "type": "boolean" },
+        "fixedHeight": { "type": "boolean" },
+        "fillMaxWidth": { "type": "boolean" },
+        "fillMaxHeight": { "type": "boolean" },
+        "fillModifier": {
+          "type": "string",
+          "enum": ["fillMaxWidth", "fillMaxHeight", "fillMaxSize"]
+        },
+        "textAlignment": {
+          "$ref": "#/definitions/textAlignment",
+          "description": "Preferred camelCase spelling. If both spellings are present, textAlignment takes precedence."
+        },
+        "text_alignment": {
+          "$ref": "#/definitions/textAlignment",
+          "deprecated": true,
+          "description": "Legacy alias for textAlignment."
+        },
+        "alignment": { "$ref": "#/definitions/alignment" },
+        "width": { "$ref": "#/definitions/numberOrToken" },
+        "height": { "$ref": "#/definitions/numberOrToken" },
+        "idealWidth": { "$ref": "#/definitions/numberOrToken" },
+        "idealHeight": { "$ref": "#/definitions/numberOrToken" },
+        "minWidth": { "$ref": "#/definitions/numberOrToken" },
+        "maxWidth": { "$ref": "#/definitions/numberOrToken" },
+        "minHeight": { "$ref": "#/definitions/numberOrToken" },
+        "maxHeight": { "$ref": "#/definitions/numberOrToken" },
+        "percentWidth": {
+          "$ref": "#/definitions/numberOrToken",
+          "description": "Preferred camelCase spelling. Fraction of the finite parent width."
+        },
+        "percentHeight": {
+          "$ref": "#/definitions/numberOrToken",
+          "description": "Preferred camelCase spelling. Fraction of the finite parent height."
+        },
+        "percent_width": {
+          "$ref": "#/definitions/numberOrToken",
+          "deprecated": true,
+          "description": "Legacy alias for percentWidth."
+        },
+        "percent_height": {
+          "$ref": "#/definitions/numberOrToken",
+          "deprecated": true,
+          "description": "Legacy alias for percentHeight."
+        },
+        "min_width": {
+          "$ref": "#/definitions/numberOrToken",
+          "deprecated": true,
+          "description": "Legacy alias for minWidth."
+        },
+        "max_width": {
+          "$ref": "#/definitions/numberOrToken",
+          "deprecated": true,
+          "description": "Legacy alias for maxWidth."
+        },
+        "min_height": {
+          "$ref": "#/definitions/numberOrToken",
+          "deprecated": true,
+          "description": "Legacy alias for minHeight."
+        },
+        "max_height": {
+          "$ref": "#/definitions/numberOrToken",
+          "deprecated": true,
+          "description": "Legacy alias for maxHeight."
+        },
+        "offsetX": { "$ref": "#/definitions/numberOrToken" },
+        "offsetY": { "$ref": "#/definitions/numberOrToken" },
+        "clipShape": {
+          "type": "string",
+          "enum": ["circle"]
+        },
+        "transition": {
+          "type": "string",
+          "enum": ["fadeIn", "slide"]
+        },
+        "shadow": { "$ref": "#/definitions/shadow" },
+        "blur": { "$ref": "#/definitions/blur" },
+        "overlayView": {
+          "$ref": "#/definitions/viewContent",
+          "description": "Preferred camelCase spelling. If both spellings are present, overlayView takes precedence."
+        },
+        "overlay_view": {
+          "$ref": "#/definitions/viewContent",
+          "deprecated": true,
+          "description": "Legacy alias for overlayView."
+        },
+
+        "text": { "type": "string" },
+        "dynamicText": { "type": "string" },
+        "previewText": { "type": "string" },
+        "isMarkdown": { "type": "boolean", "default": false },
+        "textEmphasis": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["bold", "italic", "underline"]
+          }
+        },
+        "lineLimit": { "type": "integer", "minimum": 0 },
+
+        "url": { "type": "string", "format": "uri" },
+        "source": { "type": "string" },
+        "sourceType": {
+          "type": "string",
+          "description": "Meaning depends on type. image: system, remote, dynamic, dynamic_system, or local asset by default. video: local or remote. webView: embedded or URL by default."
+        },
+        "previewImageSource": { "type": "string", "format": "uri" },
+        "scalingMode": {
+          "type": "string",
+          "enum": ["scaledToFit", "scaledToFill"],
+          "default": "scaledToFit",
+          "description": "Images default to scaledToFit. An unframed image expands to the available finite container width and preserves aspect ratio. scaledToFill requires bounded width and height to define its crop area."
+        },
+        "isMuted": { "type": "boolean", "default": false },
+        "autoplay": { "type": "boolean", "default": false },
+        "autoLoop": { "type": "boolean", "default": false },
+        "showPlaybackControls": { "type": "boolean", "default": false },
+
+        "spacing": { "$ref": "#/definitions/integerOrToken" },
+        "scrollable": { "type": "boolean", "default": false },
+        "arrangement": {
+          "type": "string",
+          "enum": ["start", "center", "end", "top", "bottom", "spaceBetween", "spaceAround", "spaceEvenly"]
+        },
+        "minLength": { "$ref": "#/definitions/numberOrToken" },
+
+        "gridType": {
+          "type": "string",
+          "enum": ["vertical", "horizontal"],
+          "default": "vertical"
+        },
+        "numRows": { "$ref": "#/definitions/integerOrToken" },
+        "numColumns": { "$ref": "#/definitions/integerOrToken" },
+        "minCellWidth": { "$ref": "#/definitions/numberOrToken" },
+        "rowSpacing": { "$ref": "#/definitions/numberOrToken" },
+        "colSpacing": { "$ref": "#/definitions/numberOrToken" },
+        "rows": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/gridItem" }
+        },
+        "columns": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/gridItem" }
+        },
+
+        "sections": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/listSection" }
+        },
+        "listStyle": {
+          "type": "string",
+          "enum": ["plain", "sidebar", "inset", "grouped", "insetGrouped", "plainListStyle", "sidebarListStyle", "insetListStyle", "groupedListStyle", "insetGroupedListStyle"],
+          "default": "plain",
+          "description": "Semantic list presentation. SwiftUI-named values remain accepted as legacy aliases."
+        },
+        "title": { "type": "string" },
+
+        "barTitle": { "type": "string" },
+        "navLinkDestination": { "type": "string" },
+        "isBarHidden": { "type": "boolean", "default": false },
+        "toolbarViews": { "$ref": "#/definitions/viewContentArray" },
+        "triggerView": { "$ref": "#/definitions/viewContent" },
+        "route": { "type": "string" },
+        "routeType": {
+          "type": "string",
+          "enum": ["custom", "standard"]
+        },
+        "customViewName": { "type": "string" },
+
+        "tabs": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/tab" }
+        },
+        "tabStyle": {
+          "type": "string",
+          "enum": ["pageStyle", "default"],
+          "default": "default"
+        },
+        "effects": {
+          "type": "string",
+          "enum": ["3DRotate"]
+        },
+        "autorotate": { "type": "boolean", "default": false },
+        "pagerAxis": {
+          "type": "string",
+          "enum": ["horizontal", "vertical"],
+          "default": "horizontal"
+        },
+        "rotationAngle": {
+          "$ref": "#/definitions/numberOrToken",
+          "default": -10
+        },
+        "pageIndexMode": {
+          "type": "string",
+          "enum": ["show", "hide", "automatic"],
+          "default": "automatic"
+        },
+
+        "label": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/viewContentArray" }
+          ]
+        },
+        "content": { "$ref": "#/definitions/viewContentArray" },
+        "isExpanded": { "type": "boolean", "default": false },
+
+        "gradientType": {
+          "type": "string",
+          "enum": ["linear"],
+          "default": "linear"
+        },
+        "colors": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/colorOrToken" },
+          "minItems": 1
+        },
+        "startPoint": { "$ref": "#/definitions/unitPoint" },
+        "endPoint": { "$ref": "#/definitions/unitPoint" },
+
+        "total": {
+          "$ref": "#/definitions/numberOrToken",
+          "default": 100
+        },
+        "labelsHidden": { "type": "boolean", "default": false },
+        "progressType": {
+          "type": "string",
+          "enum": ["linear", "circular"],
+          "default": "linear"
+        },
+        "dynamicValueLabel": { "type": "string" },
+        "currentValueLabel": { "type": "string" },
+        "dynamicProgress": { "type": "string" },
+        "progress": {
+          "$ref": "#/definitions/numberOrToken",
+          "default": 0
+        },
+        "labelColor": { "$ref": "#/definitions/colorOrToken" },
+        "valueLabelColor": { "$ref": "#/definitions/colorOrToken" },
+        "progressTintColor": { "$ref": "#/definitions/colorOrToken" }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["schemaVersion"] },
+          "then": { "$ref": "#/definitions/versionedViewContentRules" },
+          "else": { "$ref": "#/definitions/typeSpecificViewContent" }
+        }
+      ]
+    },
+
+    "typeSpecificViewContent": {
+      "oneOf": [
+        {
+          "title": "Divider",
+          "properties": {
+            "type": { "enum": ["divider"] }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Spacer",
+          "properties": {
+            "type": { "enum": ["spacer"] },
+            "minLength": { "$ref": "#/definitions/numberOrToken" },
+            "fillModifier": {
+              "type": "string",
+              "enum": ["fillMaxWidth", "fillMaxHeight", "fillMaxSize"]
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Text",
+          "properties": {
+            "type": { "enum": ["text"] },
+            "text": { "type": "string" },
+            "dynamicText": { "type": "string" },
+            "previewText": { "type": "string" },
+            "isMarkdown": { "type": "boolean" },
+            "textEmphasis": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["bold", "italic", "underline"]
+              }
+            },
+            "lineLimit": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Link",
+          "properties": {
+            "type": { "enum": ["link"] },
+            "text": { "type": "string" },
+            "url": { "type": "string", "format": "uri" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Image",
+          "description": "Without an explicit frame or scalingMode, the image fits the available finite container width and preserves aspect ratio. scaledToFill requires bounded width and height. For sourceType system, versioned portable content supplies both ios:source and android:source because platform icon namespaces differ.",
+          "properties": {
+            "type": { "enum": ["image"] },
+            "source": { "type": "string" },
+            "sourceType": {
+              "type": "string",
+              "enum": ["system", "remote", "dynamic", "dynamic_system", "local"],
+              "default": "local"
+            },
+            "previewImageSource": { "type": "string", "format": "uri" },
+            "scalingMode": {
+              "type": "string",
+              "enum": ["scaledToFit", "scaledToFill"],
+              "default": "scaledToFit",
+              "description": "Defaults to scaledToFit. Unframed images expand to available finite width and preserve aspect ratio; scaledToFill needs bounded dimensions to define cropping."
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Video",
+          "properties": {
+            "type": { "enum": ["video"] },
+            "source": { "type": "string" },
+            "sourceType": {
+              "type": "string",
+              "enum": ["local", "remote"],
+              "default": "remote"
+            },
+            "isMuted": { "type": "boolean", "default": false },
+            "autoplay": { "type": "boolean", "default": false },
+            "autoLoop": { "type": "boolean", "default": false },
+            "showPlaybackControls": { "type": "boolean", "default": false },
+            "scalingMode": {
+              "type": "string",
+              "enum": ["scaledToFit", "scaledToFill"],
+              "default": "scaledToFit"
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Web View",
+          "properties": {
+            "type": { "enum": ["webView"] },
+            "source": { "type": "string" },
+            "sourceType": {
+              "type": "string",
+              "enum": ["embedded", "remote"],
+              "default": "remote"
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Tabbed View",
+          "description": "Viewport container. It consumes available finite bounds. In an unbounded parent, provide an explicit frame, minimum size, or another finite parent constraint.",
+          "properties": {
+            "type": { "enum": ["tabbedView"] },
+            "tabs": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/tab" }
+            },
+            "initialTabId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional nodeId of one sibling entry in this tabbedView's tabs array. It is applied only when no runtime selection exists."
+            },
+            "tabStyle": {
+              "type": "string",
+              "enum": ["pageStyle", "default"],
+              "default": "default"
+            },
+            "effects": {
+              "type": "string",
+              "enum": ["3DRotate"]
+            },
+            "autorotate": { "type": "boolean", "default": false },
+            "pagerAxis": {
+              "type": "string",
+              "enum": ["horizontal", "vertical"],
+              "default": "horizontal"
+            },
+            "rotationAngle": {
+              "$ref": "#/definitions/numberOrToken",
+              "default": -10
+            },
+            "pageIndexMode": {
+              "type": "string",
+              "enum": ["show", "hide", "automatic"],
+              "default": "automatic"
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Navigation View",
+          "description": "Viewport container. It consumes available finite host bounds. In an unbounded parent, provide an explicit frame, minimum size, or another finite parent constraint.",
+          "properties": {
+            "type": { "enum": ["navigationView"] },
+            "views": { "$ref": "#/definitions/viewContentArray" },
+            "barTitle": { "type": "string" },
+            "navLinkDestination": { "type": "string" },
+            "isBarHidden": { "type": "boolean" },
+            "toolbarViews": { "$ref": "#/definitions/viewContentArray" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Navigation Link",
+          "properties": {
+            "type": { "enum": ["navigationLink"] },
+            "triggerView": { "$ref": "#/definitions/viewContent" },
+            "route": { "type": "string" },
+            "routeType": {
+              "type": "string",
+              "enum": ["custom", "standard"],
+              "default": "standard"
+            },
+            "customViewName": { "type": "string" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "List",
+          "description": "Vertical viewport container. It fills available finite viewport bounds. In an unbounded vertical parent, provide an explicit frame, minimum size, or another finite height constraint.",
+          "properties": {
+            "type": { "enum": ["list"] },
+            "views": { "$ref": "#/definitions/viewContentArray" },
+            "sections": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/listSection" }
+            },
+            "listStyle": {
+              "type": "string",
+              "enum": ["plain", "sidebar", "inset", "grouped", "insetGrouped", "plainListStyle", "sidebarListStyle", "insetListStyle", "groupedListStyle", "insetGroupedListStyle"],
+              "default": "plain",
+              "description": "Semantic values are preferred; SwiftUI-named values remain legacy aliases."
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Grid",
+          "description": "Viewport container. Vertical grids require finite cross-axis width and bounded viewport height; horizontal grids require finite cross-axis height and bounded viewport width. In an unbounded parent, provide an explicit frame, minimum size, or another finite constraint.",
+          "properties": {
+            "type": { "enum": ["grid"] },
+            "views": { "$ref": "#/definitions/viewContentArray" },
+            "gridType": {
+              "type": "string",
+              "enum": ["vertical", "horizontal"],
+              "default": "vertical"
+            },
+            "numRows": { "$ref": "#/definitions/integerOrToken" },
+            "numColumns": { "$ref": "#/definitions/integerOrToken" },
+            "minCellWidth": { "$ref": "#/definitions/numberOrToken" },
+            "rowSpacing": { "$ref": "#/definitions/numberOrToken" },
+            "colSpacing": { "$ref": "#/definitions/numberOrToken" },
+            "rows": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/gridItem" }
+            },
+            "columns": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/gridItem" }
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Horizontal Stack",
+          "description": "Content-sized on both axes when arrangement is absent. An arrangement expands the stack along its main horizontal axis only when the parent supplies finite width. A scrollable stack is a finite viewport with content unbounded only on the scroll axis.",
+          "properties": {
+            "type": { "enum": ["hStack"] },
+            "views": { "$ref": "#/definitions/viewContentArray" },
+            "alignment": { "$ref": "#/definitions/alignment" },
+            "spacing": { "$ref": "#/definitions/integerOrToken" },
+            "scrollable": { "type": "boolean", "default": false },
+            "arrangement": { "$ref": "#/definitions/stackArrangement" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Vertical Stack",
+          "description": "Content-sized on both axes when arrangement is absent. An arrangement expands the stack along its main vertical axis only when the parent supplies finite height. A scrollable stack is a finite viewport with content unbounded only on the scroll axis.",
+          "properties": {
+            "type": { "enum": ["vStack"] },
+            "views": { "$ref": "#/definitions/viewContentArray" },
+            "alignment": { "$ref": "#/definitions/alignment" },
+            "spacing": { "$ref": "#/definitions/integerOrToken" },
+            "scrollable": { "type": "boolean", "default": false },
+            "arrangement": { "$ref": "#/definitions/stackArrangement" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Z Stack",
+          "description": "Content-sized from the union of its children unless explicitly framed or filled. Alignment positions children without replacing their intrinsic or authored sizes.",
+          "properties": {
+            "type": { "enum": ["zStack"] },
+            "views": { "$ref": "#/definitions/viewContentArray" },
+            "alignment": { "$ref": "#/definitions/alignment" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Disclosure Group",
+          "properties": {
+            "type": { "enum": ["disclosureGroup"] },
+            "label": { "$ref": "#/definitions/viewContentArray" },
+            "content": { "$ref": "#/definitions/viewContentArray" },
+            "isExpanded": { "type": "boolean", "default": false }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Menu",
+          "properties": {
+            "type": { "enum": ["menu"] },
+            "title": { "type": "string" },
+            "views": {
+              "$ref": "#/definitions/viewContentArray",
+              "description": "Menu items. A child with tapHandlerName is presented as a native menu action and its handler is invoked once when selected."
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Custom",
+          "description": "The provider receives customViewName plus the complete descriptor payload, custom data provider, action handler, and platform styling context. Unknown payload keys are preserved unchanged.",
+          "properties": {
+            "type": { "enum": ["custom"] },
+            "customViewName": { "type": "string" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Included Remote Content",
+          "description": "The loaded descriptor supplies type and source identity. Wrapper properties override all other loaded properties; platform-prefixed wrapper values retain normal platform precedence. The wrapper source identifies the included document and is never forwarded as the loaded view's source.",
+          "properties": {
+            "type": { "enum": ["included"] },
+            "source": { "type": "string" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Gradient View",
+          "properties": {
+            "type": { "enum": ["gradientView"] },
+            "gradientType": {
+              "type": "string",
+              "enum": ["linear"],
+              "default": "linear"
+            },
+            "colors": {
+              "type": "array",
+              "items": { "$ref": "#/definitions/colorOrToken" },
+              "minItems": 1
+            },
+            "startPoint": {
+              "$ref": "#/definitions/unitPoint",
+              "default": "leading"
+            },
+            "endPoint": {
+              "$ref": "#/definitions/unitPoint",
+              "default": "trailing"
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Progress View",
+          "properties": {
+            "type": { "enum": ["progressView"] },
+            "label": { "type": "string" },
+            "total": {
+              "$ref": "#/definitions/numberOrToken",
+              "default": 100
+            },
+            "labelsHidden": { "type": "boolean", "default": false },
+            "progressType": {
+              "type": "string",
+              "enum": ["linear", "circular"],
+              "default": "linear"
+            },
+            "dynamicValueLabel": { "type": "string" },
+            "currentValueLabel": { "type": "string" },
+            "dynamicProgress": { "type": "string" },
+            "progress": {
+              "$ref": "#/definitions/numberOrToken",
+              "default": 0
+            },
+            "labelColor": { "$ref": "#/definitions/colorOrToken" },
+            "valueLabelColor": { "$ref": "#/definitions/colorOrToken" },
+            "progressTintColor": { "$ref": "#/definitions/colorOrToken" }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "Unspecified View Type",
+          "not": { "required": ["type"] }
+        }
+      ]
+    },
+
+    "versionedViewContent": {
+      "allOf": [
+        { "$ref": "#/definitions/viewContent" },
+        { "$ref": "#/definitions/versionedViewContentRules" }
+      ]
+    },
+
+    "versionedViewContentRules": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "views": { "$ref": "#/definitions/versionedViewContentArray" },
+        "toolbarViews": { "$ref": "#/definitions/versionedViewContentArray" },
+        "triggerView": { "$ref": "#/definitions/versionedViewContent" },
+        "overlayView": { "$ref": "#/definitions/versionedViewContent" },
+        "overlay_view": { "$ref": "#/definitions/versionedViewContent" },
+        "label": {
+          "oneOf": [
+            { "type": "string" },
+            { "$ref": "#/definitions/versionedViewContentArray" }
+          ]
+        },
+        "content": { "$ref": "#/definitions/versionedViewContentArray" },
+        "visibility": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/versionedVisibilityRule" }
+        },
+        "rows": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/versionedGridItem" }
+        },
+        "columns": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/versionedGridItem" }
+        },
+        "sections": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/versionedListSection" }
+        },
+        "tabs": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/versionedTab" }
+        }
+      },
+      "allOf": [
+        { "$ref": "#/definitions/typeSpecificViewContent" },
+        { "$ref": "#/definitions/versionedTypeRequirements" }
+      ]
+    },
+
+    "versionedTypeRequirements": {
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "text" } },
+            "required": ["type"]
+          },
+          "then": {
+            "anyOf": [
+              { "required": ["text"] },
+              { "required": ["dynamicText"] },
+              { "required": ["previewText"] }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "link" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["text", "url"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "enum": ["image", "video", "webView", "included"] } },
+            "required": ["type"]
+          },
+          "then": { "required": ["source"] }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": { "const": "image" },
+              "sourceType": { "const": "system" }
+            },
+            "required": ["type", "sourceType"]
+          },
+          "then": {
+            "required": ["ios:source", "android:source"]
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "tabbedView" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["tabs"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "navigationView" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["views"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "navigationLink" } },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["triggerView"],
+            "anyOf": [
+              { "required": ["route"] },
+              { "required": ["customViewName"] }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "list" } },
+            "required": ["type"]
+          },
+          "then": {
+            "anyOf": [
+              { "required": ["views"] },
+              { "required": ["sections"] }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "grid" } },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["views"],
+            "anyOf": [
+              { "required": ["numRows"] },
+              { "required": ["numColumns"] },
+              { "required": ["rows"] },
+              { "required": ["columns"] },
+              { "required": ["minCellWidth"] }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "enum": ["hStack", "vStack", "zStack"] } },
+            "required": ["type"]
+          },
+          "then": { "required": ["views"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "disclosureGroup" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["label", "content"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "menu" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["title", "views"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "custom" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["customViewName"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "gradientView" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["colors"] }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "progressView" } },
+            "required": ["type"]
+          },
+          "then": { "required": ["label"] }
+        }
+      ]
+    },
+
+    "versionedViewContentArray": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/versionedViewContent" }
+    },
+
+    "versionedListSection": {
+      "allOf": [
+        { "$ref": "#/definitions/listSection" },
+        {
+          "type": "object",
+          "required": ["views"],
+          "properties": {
+            "views": { "$ref": "#/definitions/versionedViewContentArray" }
+          }
+        }
+      ]
+    },
+
+    "versionedTab": {
+      "allOf": [
+        { "$ref": "#/definitions/tab" },
+        {
+          "type": "object",
+          "required": ["tabContent"],
+          "properties": {
+            "icon": { "$ref": "#/definitions/versionedViewContent" },
+            "tabContent": { "$ref": "#/definitions/versionedViewContent" }
+          }
+        }
+      ]
+    },
+
+    "versionedVisibilityRule": {
+      "allOf": [
+        { "$ref": "#/definitions/visibilityRule" },
+        { "required": ["ruleName"] }
+      ]
+    },
+
+    "versionedGridItem": {
+      "allOf": [
+        { "$ref": "#/definitions/gridItem" },
+        { "required": ["itemType"] }
+      ]
+    },
+
+    "viewContentArray": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/viewContent" }
+    },
+
+    "visibilityRules": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/visibilityRule" }
+    },
+
+    "visibilityRule": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "ruleName": {
+          "type": "string",
+          "description": "Built-in values are verticalSizeClass, horizontalSizeClass, schedule, and daily. Other values are passed to CustomContentViewProvider.visibility."
+        },
+        "ruleValue": { "type": "string" },
+        "starts": {
+          "type": "string",
+          "description": "schedule uses MM/dd/yyyy HH:mm:ss. daily uses HH:mm."
+        },
+        "end": {
+          "type": "string",
+          "description": "daily end time in HH:mm format."
+        },
+        "duration": {
+          "type": "number",
+          "description": "Schedule duration in minutes."
+        }
+      }
+    },
+
+    "shadow": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "color": { "$ref": "#/definitions/colorOrToken" },
+        "radius": { "$ref": "#/definitions/numberOrToken" },
+        "spread": {
+          "$ref": "#/definitions/numberOrToken",
+          "default": 0,
+          "description": "Expansion of the source silhouette before blur. Positive values expand, negative values contract, and zero leaves the silhouette unchanged. Spread does not change layout bounds."
+        }
+      }
+    },
+
+    "blur": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "radius": { "$ref": "#/definitions/numberOrToken" },
+        "opaque": { "type": "boolean" }
+      }
+    },
+
+    "gridItem": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "itemType": {
+          "type": "string",
+          "enum": ["fixed", "flexible", "adaptive"]
+        },
+        "width": { "$ref": "#/definitions/numberOrToken" },
+        "minWidth": { "$ref": "#/definitions/numberOrToken" },
+        "maxWidth": { "$ref": "#/definitions/numberOrToken" }
+      }
+    },
+
+    "listSection": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "nodeId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable render identity for this list section within its enclosing list. Preserve it across reordering and document revalidation."
+        },
+        "title": { "type": "string" },
+        "views": { "$ref": "#/definitions/viewContentArray" }
+      }
+    },
+
+    "tab": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "nodeId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable tab identity used as the selection ID within its enclosing tabbedView."
+        },
+        "title": { "type": "string" },
+        "icon": { "$ref": "#/definitions/viewContent" },
+        "tabContent": { "$ref": "#/definitions/viewContent" }
+      }
+    },
+
+    "minimumSDKVersions": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "ios": { "$ref": "#/definitions/semanticVersion" },
+        "android": { "$ref": "#/definitions/semanticVersion" }
+      }
+    },
+
+    "semanticVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$",
+      "description": "Semantic version in major.minor.patch form."
+    },
+
+    "designTokenReference": {
+      "type": "string",
+      "pattern": "^\\{[A-Za-z0-9_.-]+\\}$",
+      "description": "Exact DTCG token reference such as {color.text.primary}."
+    },
+
+    "numberOrToken": {
+      "anyOf": [
+        { "type": "number" },
+        { "$ref": "#/definitions/designTokenReference" }
+      ]
+    },
+
+    "integerOrToken": {
+      "anyOf": [
+        { "type": "integer" },
+        { "$ref": "#/definitions/designTokenReference" }
+      ]
+    },
+
+    "stringOrToken": {
+      "anyOf": [
+        { "type": "string" },
+        { "$ref": "#/definitions/designTokenReference" }
+      ]
+    },
+
+    "colorOrToken": {
+      "type": "string",
+      "description": "Hex color (#RGB, #RRGGBB, #AARRGGBB), SwiftUI asset/name color, custom data provider token, or exact DTCG token reference such as {color.text.primary}."
+    },
+
+    "platformOverrideValue": {
+      "description": "Platform-specific override value. The key suffix after ios: or android: should match a regular ViewContent property and use that property's value shape.",
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "integer" },
+        { "type": "boolean" },
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/definitions/platformOverrideValue" }
+        },
+        {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/definitions/platformOverrideValue" }
+        }
+      ]
+    },
+
+    "accessibilityRole": {
+      "type": "string",
+      "enum": ["button", "header", "image", "link", "selected", "toggle"],
+      "description": "A cross-platform semantic role or trait exposed to accessibility services."
+    },
+
+    "textAlignment": {
+      "type": "string",
+      "enum": ["leading", "center", "trailing"]
+    },
+
+    "stackArrangement": {
+      "type": "string",
+      "enum": ["start", "center", "end", "top", "bottom", "spaceBetween", "spaceAround", "spaceEvenly"]
+    },
+
+    "alignment": {
+      "type": "string",
+      "enum": [
+        "topLeading",
+        "top",
+        "topTrailing",
+        "leading",
+        "center",
+        "trailing",
+        "bottomLeading",
+        "bottom",
+        "bottomTrailing"
+      ]
+    },
+
+    "unitPoint": {
+      "type": "string",
+      "enum": [
+        "topLeading",
+        "top",
+        "topTrailing",
+        "leading",
+        "center",
+        "trailing",
+        "bottomLeading",
+        "bottom",
+        "bottomTrailing",
+        "zero"
+      ]
+    }
+  }
+}

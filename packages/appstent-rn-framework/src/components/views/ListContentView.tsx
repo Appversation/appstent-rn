@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, SectionList } from 'react-native';
 import { ViewContent } from '../../ViewContent';
+import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
+import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 
 interface ListContentViewProps {
@@ -8,20 +10,24 @@ interface ListContentViewProps {
 }
 
 export const ListContentView: React.FC<ListContentViewProps> = ({ viewContent }) => {
-    const sections = viewContent.get<Array<any>>('sections') || [];
-    const views = viewContent.get<Array<any>>('views') || [];
+    const sections = viewContent.getArray<ViewDescriptor>('sections').filter(isDescriptor);
+    const views = viewContent.getArray<ViewDescriptor>('views');
     const listStyle = viewContent.get<string>('listStyle') || 'default';
 
     if (sections.length > 0) {
-        const sectionData = sections.map(section => ({
-            title: section.title,
-            data: section.views || []
-        }));
+        const sectionData = sections.map((section, index) => {
+            const children = readDescriptorProperty<ViewDescriptor[]>(section, 'views');
+            return {
+                key: descriptorKey(section, index),
+                title: readDescriptorProperty<string>(section, 'title'),
+                data: Array.isArray(children) ? children : [],
+            };
+        });
 
         return (
             <SectionList
                 sections={sectionData}
-                keyExtractor={(item, index) => index.toString()}
+                keyExtractor={descriptorKey}
                 renderItem={({ item }) => <AppstentView viewContent={item} />}
                 renderSectionHeader={({ section: { title } }) => (
                     <View style={styles.sectionHeader}>
@@ -35,7 +41,7 @@ export const ListContentView: React.FC<ListContentViewProps> = ({ viewContent })
         return (
             <FlatList
                 data={views}
-                keyExtractor={(item, index) => index.toString()}
+                keyExtractor={descriptorKey}
                 renderItem={({ item }) => <AppstentView viewContent={item} />}
                 style={getListStyle(listStyle)}
             />
@@ -47,12 +53,16 @@ export const ListContentView: React.FC<ListContentViewProps> = ({ viewContent })
 
 const getListStyle = (style: string) => {
     switch (style) {
+        case 'plain':
         case 'plainListStyle':
             return styles.plainList;
+        case 'grouped':
         case 'groupedListStyle':
             return styles.groupedList;
+        case 'inset':
         case 'insetListStyle':
             return styles.insetList;
+        case 'insetGrouped':
         case 'insetGroupedListStyle':
             return styles.insetGroupedList;
         default:

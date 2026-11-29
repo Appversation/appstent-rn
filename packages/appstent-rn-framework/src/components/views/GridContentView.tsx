@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { ViewContent } from '../../ViewContent';
+import { descriptorKey } from '../../ViewDescriptor';
+import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 
 interface GridContentViewProps {
@@ -8,14 +10,14 @@ interface GridContentViewProps {
 }
 
 export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent }) => {
-    const views = viewContent.get<Array<any>>('views') || [];
+    const views = viewContent.getArray<ViewDescriptor>('views');
     const gridType = viewContent.get<string>('gridType') || 'vertical';
     const numRows = viewContent.get<number>('numRows');
     const numColumns = viewContent.get<number>('numColumns');
     const rowSpacing = viewContent.get<number>('rowSpacing');
     const colSpacing = viewContent.get<number>('colSpacing');
-    const columns = viewContent.get<Array<any>>('columns') || [];
-    const rows = viewContent.get<Array<any>>('rows') || [];
+    const columns = viewContent.getArray<any>('columns');
+    const rows = viewContent.getArray<any>('rows');
     const isVertical = gridType === 'vertical';
     const trackCount = isVertical ? numColumns : numRows;
     const gap = rowSpacing || colSpacing || 0;
@@ -37,8 +39,8 @@ export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent })
                     {groups.map((group, groupIndex) => (
                         <View key={groupIndex} style={{ flexDirection: isVertical ? 'row' : 'column', gap }}>
                             {Array.from({ length: cellsPerGroup }, (_, index) => (
-                                <View key={index} style={styles.gridItem}>
-                                    {index < group.length && <AppstentView viewContent={group[index]} />}
+                                <View key={descriptorKey(group[index], index)} style={styles.gridItem}>
+                                    <AppstentView viewContent={group[index]} />
                                 </View>
                             ))}
                         </View>
@@ -54,7 +56,7 @@ export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent })
                         {views.map((view, index) => {
                             const columnConfig = columns[index % columns.length];
                             return (
-                                <View key={index} style={[
+                                <View key={descriptorKey(view, index)} style={[
                                     styles.gridItem,
                                     getColumnStyle(columnConfig)
                                 ]}>
@@ -72,7 +74,7 @@ export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent })
                         {views.map((view, index) => {
                             const rowConfig = rows[index % rows.length];
                             return (
-                                <View key={index} style={[
+                                <View key={descriptorKey(view, index)} style={[
                                     styles.gridItem,
                                     getRowStyle(rowConfig)
                                 ]}>
@@ -84,7 +86,9 @@ export const GridContentView: React.FC<GridContentViewProps> = ({ viewContent })
                 );
             }
         }
-        return null;
+        return views.map((view, index) => (
+            <AppstentView key={descriptorKey(view, index)} viewContent={view} />
+        ));
     };
 
     const getColumnStyle = (config: any) => {

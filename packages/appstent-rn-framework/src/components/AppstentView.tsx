@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { ViewContent } from '../ViewContent';
+import type { ViewDescriptor } from '../types/ViewContent';
 import { Divider } from './views/Divider';
 import { SpacerView } from './views/SpacerView';
 import { TextView } from './views/TextView';
@@ -20,23 +21,26 @@ import { GradientView } from './views/GradientView';
 import { IncludedView } from './views/IncludedView';
 
 interface AppstentViewProps {
-    viewContent: ViewContent;
+    viewContent: ViewContent | ViewDescriptor | null | undefined;
     customDataProvider?: any;
     tapHandler?: (data: any) => void;
 }
 
 export const AppstentView: React.FC<AppstentViewProps> = ({
-    viewContent,
+    viewContent: descriptor,
     customDataProvider,
     tapHandler
 }) => {
+    const viewContent = useMemo(
+        () => descriptor instanceof ViewContent ? descriptor : ViewContent.fromDescriptor(descriptor),
+        [descriptor]
+    );
     if (!viewContent.isLoaded) {
         return null;
     }
 
     const objectTypeStr = viewContent.type;
     if (!objectTypeStr || !isVisible(viewContent)) {
-        console.log('AppstentView: No type or not visible, skipping render');
         return null;
     }
 
@@ -45,8 +49,6 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
             tapHandler(viewContent.get<any>('tapHandlerData'));
         }
     };
-
-    console.log('Rendering View with content:', viewContent);
 
     const renderView = () => {
         switch (objectTypeStr) {
@@ -124,7 +126,7 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
 };
 
 const isVisible = (viewContent: ViewContent): boolean => {
-    const visibilityRules = viewContent.get<any[]>('visibility') || [];
+    const visibilityRules = viewContent.getArray<any>('visibility');
 
     let visibility = true;
     const now = new Date();
@@ -214,4 +216,4 @@ export const setCustomViewProvider = (provider: CustomViewProvider) => {
 
 export const setCustomVisibilityProvider = (provider: CustomVisibilityProvider) => {
     customVisibilityProvider = provider;
-}; 
+};

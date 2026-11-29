@@ -2,7 +2,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
     require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 );
 
-import { ViewContent, ViewContentRequestError } from '../src/ViewContent';
+import { ViewContent, ViewContentRequestError, ViewDescriptorError } from '../src/ViewContent';
+import { CacheStatus } from '../src/types/ViewContent';
+import { ViewContentCache } from '../src/cache/ViewContentCache';
 
 describe('ViewContent content environment support', () => {
     const fetchMock = jest.fn();
@@ -86,5 +88,32 @@ describe('ViewContent content environment support', () => {
             'Invalid contentEnvironment'
         );
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('reports invalid versioned remote descriptors and retains the last valid cached descriptor', async () => {
+        const cache = ViewContentCache.getInstance();
+        const cached = { schemaVersion: '1.0.0', type: 'text', nodeId: 'message', text: 'Cached message' };
+        const retrieve = jest.spyOn(cache, 'retrieve').mockResolvedValue(JSON.stringify(cached));
+        const store = jest.spyOn(cache, 'store');
+        const logError = jest.spyOn(console, 'error').mockImplementation(() => {});
+        fetchMock.mockResolvedValue({
+            ok: true,
+            json: async () => ({ schemaVersion: '1.0.0', type: 'text' }),
+        });
+
+        try {
+            const content = new ViewContent('invalid-remote-descriptor');
+            await new Promise<void>(resolve => setImmediate(resolve));
+            expect(content.isLoaded).toBe(true);
+            expect(content.cacheStatus).toBe(CacheStatus.ERROR);
+            expect(content.error).toBeInstanceOf(ViewDescriptorError);
+            expect(content.nodeId).toBe('message');
+            expect(content.get('text')).toBe('Cached message');
+            expect(store).not.toHaveBeenCalled();
+        } finally {
+            retrieve.mockRestore();
+            store.mockRestore();
+            logError.mockRestore();
+        }
     });
 });

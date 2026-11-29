@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { ViewContent } from '../../ViewContent';
+import { descriptorKey } from '../../ViewDescriptor';
+import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 
 interface MenuContentViewProps {
@@ -9,7 +11,7 @@ interface MenuContentViewProps {
 
 export const MenuContentView: React.FC<MenuContentViewProps> = ({ viewContent }) => {
     const [isVisible, setIsVisible] = useState(false);
-    const views = viewContent.get<Array<any>>('views') || [];
+    const views = viewContent.getArray<ViewDescriptor>('views');
     const title = viewContent.get<string>('title') || '';
 
     if (views.length === 0) {
@@ -35,7 +37,7 @@ export const MenuContentView: React.FC<MenuContentViewProps> = ({ viewContent })
                     <View style={styles.menuContainer}>
                         {views.map((view, index) => (
                             <TouchableOpacity
-                                key={index}
+                                key={descriptorKey(view, index)}
                                 style={styles.menuItem}
                                 onPress={() => {
                                     setIsVisible(false);

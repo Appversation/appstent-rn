@@ -1,7 +1,7 @@
-import { ViewContentCache } from '../cache/ViewContentCache';
-
 export interface ViewDescriptor {
     type?: string;
+    schemaVersion?: string;
+    nodeId?: string;
     title?: string;
     tapHandlerData?: any;
     [key: string]: any;

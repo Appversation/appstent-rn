@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { ViewContent } from '../../ViewContent';
+import { descriptorKey } from '../../ViewDescriptor';
+import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 import { CustomContentDataProvider } from '../../providers/CustomContentDataProvider';
 import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
-import { Text } from 'react-native';
 
 export enum StackDirection {
     X = 'x',
@@ -23,20 +24,19 @@ export const StackContentView: React.FC<StackContentViewProps> = ({
     direction,
     dataProvider
 }) => {
-    const viewDescriptors = viewContent.get<Array<any>>('views') || [];
+    const viewDescriptors = viewContent.getArray<ViewDescriptor>('views');
     const alignment = viewContent.get<string>('alignment') || '';
     const scrollable = viewContent.get<boolean>('scrollable') || false;
 
     if (viewDescriptors.length === 0) {
-        console.log('StackContentView: No views to render');
         return null;
     }
 
     const renderViews = () => {
         return viewDescriptors.map((viewDescriptor, index) => (
             <AppstentView
-                key={index}
-                viewContent={ViewContent.fromDescriptor(viewDescriptor)}
+                key={descriptorKey(viewDescriptor, index)}
+                viewContent={viewDescriptor}
                 customDataProvider={dataProvider}
             />
         ));

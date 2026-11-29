@@ -1,0 +1,196 @@
+import React from 'react';
+import { FlatList, Platform, SectionList, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { ViewContent, ViewDescriptorError, type ViewDescriptor } from '../src';
+import { AppstentView, setCustomViewProvider } from '../src/components/AppstentView';
+// Unmodified fixtures from AppstentAuthor/Audits/fixtures.
+import schemaParity from './fixtures/schema-parity.json';
+import schemaEvolution from './fixtures/schema-evolution.json';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+    require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
+jest.mock('react-native-linear-gradient', () => 'LinearGradient');
+jest.mock('react-native-video', () => 'Video');
+jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
+
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({
+    NavigationContainer: ({ children }: React.PropsWithChildren) => children,
+    NavigationContainerRefContext: require('react').createContext(undefined),
+    useNavigation: () => ({ navigate: mockNavigate }),
+}));
+
+// Exercise the SDK's screen, icon and toolbar render callbacks without mounting native navigation.
+function mockCreateNavigator() {
+    return {
+        Navigator: ({ children, screenOptions }: any) => (
+            <>{screenOptions?.headerRight?.()}{children}</>
+        ),
+        Screen: ({ children, options }: any) => (
+            <>{options?.tabBarIcon?.()}{children()}</>
+        ),
+    };
+}
+
+jest.mock('@react-navigation/bottom-tabs', () => ({ createBottomTabNavigator: mockCreateNavigator }));
+jest.mock('@react-navigation/material-top-tabs', () => ({ createMaterialTopTabNavigator: mockCreateNavigator }));
+jest.mock('@react-navigation/native-stack', () => ({ createNativeStackNavigator: mockCreateNavigator }));
+
+let renderer: ReactTestRenderer;
+
+function render(descriptor: ViewDescriptor | ViewContent) {
+    act(() => { renderer = create(<AppstentView viewContent={descriptor} />); });
+}
+
+function renderedText() {
+    return renderer.root.findAllByType(Text).map(text => text.props.children);
+}
+
+afterEach(() => {
+    if (renderer) act(() => renderer.unmount());
+    jest.restoreAllMocks();
+    mockNavigate.mockClear();
+});
+
+test('renders raw shared schema-parity content, disclosure children and open menu items', () => {
+    render(schemaParity);
+    expect(renderedText()).toEqual(expect.arrayContaining([
+        'Appstent schema parity', 'Disclosure details', 'Expanded from the shared schema descriptor.',
+        'Open documentation', 'Options',
+    ]));
+    const centeredText = renderer.root.findAllByType(Text)
+        .find(text => text.props.children === 'text_alignment: center');
+    expect(StyleSheet.flatten(centeredText?.props.style).textAlign).toBe('center');
+
+    const menuButton = renderer.root.findAllByType(TouchableOpacity)
+        .find(button => button.findAllByType(Text).some(text => text.props.children === 'Options'));
+    act(() => menuButton?.props.onPress());
+    expect(renderedText()).toEqual(expect.arrayContaining(['First action', 'Second action']));
+});
+
+test('decodes the versioned schema-evolution fixture and renders its nested grid, list and page', () => {
+    const content = ViewContent.fromDescriptor(schemaEvolution);
+    const overlay = content.get<ViewDescriptor>('overlayView');
+    const tabs = content.getArray<ViewDescriptor>('views').find(view => view.type === 'tabbedView');
+    expect(ViewContent.fromDescriptor(tabs).nodeId).toBe('versioned-tabs');
+    expect(tabs?.tabs[0].nodeId).toBe('versioned-tab-one');
+    expect(overlay).toMatchObject({ type: 'text', text: 'v1' });
+
+    render(content);
+    expect(renderedText()).toEqual(expect.arrayContaining([
+        'Versioned ViewContent', 'Token-sized grid', 'Semantic list style', 'Token-capable rotation',
+    ]));
+    expect(renderer.root.findByType(FlatList).props.data).toHaveLength(1);
+});
+
+test.each(['ios', 'android'] as const)('resolves nested %s overrides across container boundaries', platform => {
+    jest.replaceProperty(Platform, 'OS', platform);
+    const triggerView = { type: 'text', text: 'Open details', 'android:text': 'Android details' };
+    const row = { type: 'text', nodeId: 'row', text: 'Base row', 'ios:text': 'iOS row', 'android:text': 'Android row' };
+    render({
+        schemaVersion: '1.0.0',
+        type: 'vStack',
+        views: [
+            {
+                type: 'list',
+                sections: [{ nodeId: 'section', title: 'Base section', 'android:title': 'Android section', views: [row] }],
+            },
+            {
+                type: 'tabbedView',
+                tabs: [{
+                    nodeId: 'tab',
+                    tabContent: { type: 'text', text: 'Base tab' },
+                    'android:tabContent': { type: 'text', text: 'Android tab' },
+                    icon: { type: 'text', text: 'Base icon', 'ios:text': 'iOS icon' },
+                }],
+            },
+            {
+                type: 'navigationView',
+                toolbarViews: [{ type: 'text', text: 'Toolbar', 'android:text': null }],
+                views: [{ type: 'navigationLink', triggerView, route: 'details' }],
+            },
+        ],
+    });
+    expect(renderedText()).toEqual(expect.arrayContaining(platform === 'ios' ? [
+        'Base section', 'iOS row', 'Base tab', 'iOS icon', 'Toolbar', 'Open details',
+    ] : [
+        'Android section', 'Android row', 'Android tab', 'Base icon', 'Toolbar', 'Android details',
+    ]));
+    const list = renderer.root.findByType(SectionList);
+    expect(list.props.sections[0].key).toBe('section');
+    expect(list.props.keyExtractor(row, 0)).toBe('row');
+    const trigger = renderer.root.findByType(TouchableOpacity);
+    act(() => trigger.props.onPress());
+    expect(mockNavigate).toHaveBeenCalledWith('details');
+});
+
+test('keeps authored child identity when a stack is reordered', () => {
+    let nextInstance = 0;
+    const StatefulChild = ({ name }: { name: string }) => {
+        const [instance] = React.useState(() => ++nextInstance);
+        return <Text>{`${name}: ${instance}`}</Text>;
+    };
+    setCustomViewProvider({
+        viewForContent: content => <StatefulChild name={content.get<string>('customViewName') ?? ''} />,
+    });
+    const first = { type: 'custom', nodeId: 'first', customViewName: 'First' };
+    const second = { type: 'custom', nodeId: 'second', customViewName: 'Second' };
+    try {
+        render({ type: 'vStack', views: [first, second] });
+        expect(renderedText()).toEqual(['First: 1', 'Second: 2']);
+        act(() => {
+            renderer.update(<AppstentView viewContent={{ type: 'vStack', views: [second, first] }} />);
+        });
+        expect(renderedText()).toEqual(['Second: 2', 'First: 1']);
+    } finally {
+        setCustomViewProvider({ viewForContent: () => null });
+    }
+});
+
+test('keeps custom payloads intact and resolves canonical keys before aliases within a platform', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const payload = { type: 'custom-data', schemaVersion: 'any', 'android:text': 'raw' };
+    const content = ViewContent.fromDescriptor({
+        type: 'text',
+        schemaVersion: '1.0.0',
+        text: 'Base',
+        textAlignment: 'leading',
+        text_alignment: 'trailing',
+        'android:textAlignment': 'center',
+        'android:text_alignment': 'trailing',
+        'android:isEnabled': false,
+        tapHandlerData: payload,
+        customNull: null,
+    });
+    expect(content.get('textAlignment')).toBe('center');
+    expect(content.get('isEnabled')).toBe(false);
+    expect(content.get('customNull')).toBeNull();
+    expect(content.get('tapHandlerData')).toBe(payload);
+});
+
+test('keeps unversioned decoding permissive and reports invalid versioned fields at their descriptor paths', () => {
+    expect(() => ViewContent.fromDescriptor({ type: 'vStack', views: [{ type: 'text' }, null] })).not.toThrow();
+    expect(() => ViewContent.fromDescriptor({ schemaVersion: '2.0.0', type: 'spacer' }))
+        .toThrow(/\/schemaVersion/);
+    expect(() => ViewContent.fromDescriptor({
+        schemaVersion: '1.0.0',
+        type: 'vStack',
+        views: [{ type: 'list', sections: [{ views: [{ type: 'text', nodeId: '' }] }] }],
+    })).toThrow(ViewDescriptorError);
+    try {
+        ViewContent.fromDescriptor({
+            schemaVersion: '1.0.0',
+            type: 'tabbedView',
+            tabs: [{ tabContent: { type: 'text' }, icon: { type: 'spacer', nodeId: '' } }],
+        });
+        throw new Error('Expected descriptor decoding to fail');
+    } catch (error) {
+        expect(error).toMatchObject({
+            issues: expect.arrayContaining([
+                expect.objectContaining({ path: '/tabs/0/tabContent', message: expect.stringContaining('text') }),
+                expect.objectContaining({ path: '/tabs/0/icon/nodeId' }),
+            ]),
+        });
+    }
+});
