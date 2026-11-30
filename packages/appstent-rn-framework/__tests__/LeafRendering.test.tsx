@@ -23,7 +23,6 @@ jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: jest.fn() }));
 jest.mock('@react-navigation/native-stack', () => ({ createNativeStackNavigator: jest.fn() }));
 jest.mock('@react-navigation/bottom-tabs', () => ({ createBottomTabNavigator: jest.fn() }));
-jest.mock('@react-navigation/material-top-tabs', () => ({ createMaterialTopTabNavigator: jest.fn() }));
 
 let renderer: ReactTestRenderer | undefined;
 

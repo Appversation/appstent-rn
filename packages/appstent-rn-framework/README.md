@@ -2,10 +2,30 @@
 
 React Native rendering framework for Appstent CMS content.
 
+## Installation
+
+The first release targets React 19.1.0 and React Native 0.81.5 on iOS and Android, in bare React Native apps and Expo SDK 54 development builds. These versions are the release validation baseline. Native build and launch verification is required before release.
+
+Install the candidate tarball and its peers directly in the app so CocoaPods and Gradle can autolink the native dependencies. The SDK uses the app’s React Navigation instance for navigation and theme context. Use `@appstent/react-native` in place of the tarball path when the package is available on npm. The app supplies the pinned React and React Native versions.
+
+```sh
+npm install /path/to/appstent-react-native-0.0.3.tgz \
+  @react-native-async-storage/async-storage@2.1.2 \
+  @react-native-vector-icons/material-icons@12.4.0 \
+  '@react-navigation/native@^7.1.14' \
+  react-native-linear-gradient@2.8.3 react-native-pager-view@6.9.1 \
+  react-native-safe-area-context@~5.6.0 react-native-screens@~4.16.0 \
+  react-native-sfsymbols@1.2.2 react-native-svg@15.12.1 \
+  react-native-video@6.16.1 react-native-webview@13.13.5
+```
+
+- For bare iOS, run `bundle exec pod install` from the app’s `ios` directory when the app uses Bundler, or run `pod install`. Rebuild the app in Xcode. For bare Android, rebuild the app with Gradle so it picks up the native modules. [React Native environment setup](https://reactnative.dev/docs/0.81/set-up-your-environment)
+- For Expo, install `expo-dev-client` with `npx expo install expo-dev-client`. Build with `npx expo run:ios` or `npx expo run:android`, or use an EAS development build. Rebuild the development client after changing native dependencies. [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/)
+
 ## SDK imports
 
 ```tsx
-import { AppstentView, ViewContent } from 'appstent-rn-framework';
+import { AppstentView, ViewContent } from '@appstent/react-native';
 
 const content = ViewContent.fromDescriptor({ type: 'text', text: 'Hello' });
 const view = <AppstentView viewContent={content} />;
@@ -13,15 +33,14 @@ const view = <AppstentView viewContent={content} />;
 
 ## Configuration
 
-Configure the SDK once during app startup. `contentEnvironment` is optional and defaults to `prod`.
+Configure the SDK once during app startup with a client-visible Appstent publishable key scoped to the intended environment and documents. Include `readDesignTokens` permission for automatic environment tokens. `contentEnvironment` is optional and defaults to `prod`.
 
 ```ts
-import { ViewContent } from 'appstent-rn-framework';
+import { ViewContent } from '@appstent/react-native';
 
-ViewContent.configure({
-  apiKey: process.env.APPSTENT_API_KEY,
-  contentEnvironment: process.env.APPSTENT_CONTENT_ENVIRONMENT || 'prod',
-});
+export function configureAppstent(publishableKey: string) {
+  ViewContent.configure({ apiKey: publishableKey, contentEnvironment: 'prod' });
+}
 ```
 
 `contentEnvironment` remains a flexible customer string. The SDK normalizes it to lowercase and rejects values that do not match the backend rule:
@@ -35,7 +54,7 @@ ViewContent.configure({
 Host apps and CI release jobs can validate the configured content environment before shipping a build. The validation call uses the scoped `__appstent/environment` endpoint with the selected `content-environment` header.
 
 ```ts
-import { ViewContent } from 'appstent-rn-framework';
+import { ViewContent } from '@appstent/react-native';
 
 ViewContent.configure({
   apiKey: process.env.APPSTENT_API_KEY,
@@ -61,7 +80,7 @@ After configuring the SDK at startup, call `useViewContent(documentId)` from a h
 
 ```tsx
 import { Button, Text } from 'react-native';
-import { AppstentView, useViewContent } from 'appstent-rn-framework';
+import { AppstentView, useViewContent } from '@appstent/react-native';
 
 function ContentScreen({ documentId }: { documentId: string }) {
   const { viewContent, isLoading, isRefreshing, error, refresh } = useViewContent(documentId);
@@ -72,7 +91,7 @@ function ContentScreen({ documentId }: { documentId: string }) {
       {error && <Text>{error.message}</Text>}
       {viewContent && <AppstentView viewContent={viewContent} />}
       {(viewContent || error) && (
-        <Button title={isRefreshing ? 'Refreshing…' : 'Refresh'} onPress={refresh} disabled={isRefreshing} />
+        <Button title={isRefreshing ? 'Refreshing…' : error ? 'Retry' : 'Refresh'} onPress={refresh} disabled={isRefreshing} />
       )}
     </>
   );

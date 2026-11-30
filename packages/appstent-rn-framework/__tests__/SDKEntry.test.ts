@@ -9,13 +9,12 @@ jest.mock('react-native-webview', () => ({ WebView: 'WebView' }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: jest.fn() }));
 jest.mock('@react-navigation/native-stack', () => ({ createNativeStackNavigator: jest.fn() }));
 jest.mock('@react-navigation/bottom-tabs', () => ({ createBottomTabNavigator: jest.fn() }));
-jest.mock('@react-navigation/material-top-tabs', () => ({ createMaterialTopTabNavigator: jest.fn() }));
 
 test('exports the SDK from the package root without registering the demo', () => {
     const registerComponent = jest.spyOn(AppRegistry, 'registerComponent');
 
     try {
-        const sdk: typeof import('appstent-rn-framework') = require('appstent-rn-framework');
+        const sdk: typeof import('@appstent/react-native') = require('@appstent/react-native');
         const { AppstentView, useViewContent, ViewContent } = sdk;
         const content = ViewContent.fromDescriptor({ type: 'text', text: 'Hello' });
 
