@@ -8,7 +8,7 @@ const emptySubscribe = () => () => {};
 const emptyRefresh = () => Promise.resolve();
 const getNoRequest = () => undefined;
 
-export function useConfiguredContentRequest(enabled = true) {
+export function useConfiguredContentRequest(enabled = true): ViewContent['requestContext'] {
     return useSyncExternalStore(
         enabled ? ViewContent.subscribeToConfiguration : emptySubscribe,
         enabled ? ViewContent.getRequestContext : getNoRequest,

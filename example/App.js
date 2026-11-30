@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { Button, StyleSheet, View, Text } from 'react-native';
-import { AppstentView, ViewContent, useViewContent } from 'appstent-rn-framework';
+import { AppstentView, ViewContent, useViewContent } from '@appstent/react-native';
 
 // Configure the SDK at startup with your API key and content environment.
 ViewContent.configure({
