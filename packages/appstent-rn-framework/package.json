@@ -1,6 +1,6 @@
 {
   "name": "@appstent/react-native",
-  "version": "0.0.3",
+  "version": "0.0.5",
   "description": "Render Appstent CMS content in React Native apps.",
   "license": "MIT",
   "repository": {
@@ -16,6 +16,7 @@
   "react-native": "src/index.ts",
   "types": "dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "react-native": "./src/index.ts",

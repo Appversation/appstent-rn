@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ViewContent } from '../ViewContent';
+import { DocumentProfileContext } from '../useViewContent';
 import { isDescriptor } from '../ViewDescriptor';
 import type { ViewDescriptor } from '../types/ViewContent';
 import { ContentInteractionContext, authoredAction, type ContentActionHandler, type ContentInteraction }
@@ -93,7 +94,8 @@ export function inferredLabel(
         const label = content.get<string>('accessibilityLabel') ?? (field && dataProvider?.stringForFieldName(field)) ??
             content.get<string>('previewText') ?? content.get<string>('text') ?? content.get<string>('title');
         if (label) return [label];
-        const children = content.getArray<ViewDescriptor>('views').filter(isDescriptor).map(ViewContent.fromDescriptor)
+        const children = content.getArray<ViewDescriptor>('views').filter(isDescriptor)
+            .map(child => ViewContent.fromDescriptor(child, content.documentProfile))
             .filter(child => !child.get('tapHandlerName') && !nativeContentControls.has(child.type));
         return [inferredLabel(children, dataProvider, provider, dimensions)].filter(Boolean);
     });
@@ -104,7 +106,8 @@ export function useControlLabel(labels: (ViewContent | ViewDescriptor)[], intera
     const provider = useContext(CustomViewContext);
     const { dataProvider } = useContext(ContentDataContext);
     const dimensions = useWindowDimensions();
-    const contents = labels.map(label => label instanceof ViewContent ? label : ViewContent.fromDescriptor(label));
+    const profile = useContext(DocumentProfileContext);
+    const contents = labels.map(label => label instanceof ViewContent ? label : ViewContent.fromDescriptor(label, profile));
     return {
         label: inferredLabel(contents, dataProvider, provider, dimensions),
         identifier: contents.length === 1 ? contents[0].get<string>('accessibilityIdentifier') : undefined,

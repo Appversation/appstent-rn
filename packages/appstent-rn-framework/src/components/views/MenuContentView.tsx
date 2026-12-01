@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Pressable, StyleSheet, Modal } from 'react-native';
 import { ViewContent } from '../../ViewContent';
-import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
+import { descriptorKey, isDescriptor } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { ContentInteractionContext, contentAccessibility, useContentInteraction }
     from '../../providers/ContentInteractionContext';
@@ -52,8 +52,8 @@ export const MenuContentView: React.FC<MenuContentViewProps> = ({ viewContent })
                             {views.map((view, index) => (
                                 <Pressable key={descriptorKey(view, index)} style={styles.menuItem}
                                     accessible={false} focusable={false}
-                                    disabled={readDescriptorProperty(view, 'isEnabled') === false}
-                                    onPress={readDescriptorProperty(view, 'tapHandlerName')
+                                    disabled={viewContent.getFromDescriptor(view, 'isEnabled') === false}
+                                    onPress={viewContent.getFromDescriptor(view, 'tapHandlerName')
                                         ? undefined : () => setIsVisible(false)}>
                                     <AppstentView viewContent={view} />
                                 </Pressable>

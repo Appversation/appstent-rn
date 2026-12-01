@@ -3,7 +3,7 @@ import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import PagerView from 'react-native-pager-view';
 import type { ViewContent } from '../../ViewContent';
-import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
+import { descriptorKey, isDescriptor } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { useContentInteraction } from '../../providers/ContentInteractionContext';
 import { useContentStyle } from '../../providers/ContentStyleContext';
@@ -29,9 +29,9 @@ export const TabBarContentView: React.FC<TabBarContentViewProps> = ({ viewConten
     const { enabled, activate } = useContentInteraction(viewContent);
     const tabs: ContentTab[] = viewContent.getArray<ViewDescriptor>('tabs').filter(isDescriptor).map((tab, index) => ({
         key: descriptorKey(tab, index),
-        title: readDescriptorProperty<string>(tab, 'title') || `Tab ${index + 1}`,
-        content: readDescriptorProperty<ViewDescriptor>(tab, 'tabContent'),
-        icon: readDescriptorProperty<ViewDescriptor>(tab, 'icon'),
+        title: viewContent.getFromDescriptor<string>(tab, 'title') || `Tab ${index + 1}`,
+        content: viewContent.getFromDescriptor<ViewDescriptor>(tab, 'tabContent'),
+        icon: viewContent.getFromDescriptor<ViewDescriptor>(tab, 'icon'),
     }));
     if (tabs.length === 0) return null;
 

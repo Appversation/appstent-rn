@@ -38,3 +38,11 @@ export interface ContentEnvironmentValidationResult {
     status?: number;
     message?: string;
 }
+/** Platform whose authored descriptor overrides should be applied. */
+export type DocumentProfile = 'ios' | 'android';
+
+/** Supplies original authored JSON, or null when the host denies or cannot resolve the identifier. */
+export type ContentDocumentResolver = (
+    identifier: string,
+    request: { readonly kind: 'include' | 'route'; readonly signal: AbortSignal; readonly origin?: string },
+) => Promise<unknown>;

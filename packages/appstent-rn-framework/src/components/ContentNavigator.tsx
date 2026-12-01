@@ -26,6 +26,7 @@ export function ContentNavigator({ children }: React.PropsWithChildren) {
 
 export interface ContentDestination {
     route?: string;
+    origin?: string;
     custom?: ViewDescriptor;
     title?: string;
 }

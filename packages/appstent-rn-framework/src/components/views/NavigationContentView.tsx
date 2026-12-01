@@ -2,8 +2,8 @@ import React, { useContext, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ViewContent } from '../../ViewContent';
-import { useViewContent } from '../../useViewContent';
-import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
+import { ContentScopeContext, DocumentProfileContext, useScopedViewContent } from '../../useViewContent';
+import { descriptorKey, isDescriptor } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { ContentInteractionContext, contentInteraction } from '../../providers/ContentInteractionContext';
 import { AppstentView } from '../AppstentView';
@@ -28,19 +28,19 @@ export const NavigationContentView: React.FC<NavigationContentViewProps> = ({ vi
 
     const routes = new Map<string, ViewDescriptor>();
     views.slice(1).forEach(view => {
-        const id = readDescriptorProperty<string>(view, 'navLinkDestination');
-        const title = readDescriptorProperty<string>(view, 'title');
+        const id = viewContent.getFromDescriptor<string>(view, 'navLinkDestination');
+        const title = viewContent.getFromDescriptor<string>(view, 'title');
         for (const name of [id, title, view.nodeId]) {
             if (name && !routes.has(name)) routes.set(name, view);
         }
     });
     const inlineDestinations = new Set(views.map(view => {
-        const type = readDescriptorProperty<string>(view, 'type');
-        return type === 'navigationLink' && readDescriptorProperty(view, 'routeType') !== 'custom'
-            ? routes.get(readDescriptorProperty<string>(view, 'route') ?? '') : undefined;
+        const type = viewContent.getFromDescriptor<string>(view, 'type');
+        return type === 'navigationLink' && viewContent.getFromDescriptor(view, 'routeType') !== 'custom'
+            ? routes.get(viewContent.getFromDescriptor<string>(view, 'route') ?? '') : undefined;
     }));
     const root = views.filter((view, index) => index === 0 ||
-        (!inlineDestinations.has(view) && !readDescriptorProperty(view, 'navLinkDestination')));
+        (!inlineDestinations.has(view) && !viewContent.getFromDescriptor(view, 'navLinkDestination')));
 
     if (views.length === 0) return null;
 
@@ -81,17 +81,22 @@ export const NavigationContentView: React.FC<NavigationContentViewProps> = ({ vi
 };
 
 function Destination({ destination, inline }: { destination: ContentDestination; inline?: ViewDescriptor }) {
-    const { viewContent } = useViewContent(inline ? null : destination.route);
+    const { viewContent, scope } = useScopedViewContent(inline ? null : destination.route, useContext(ContentScopeContext), 'route', destination.origin);
     const parent = useContext(ContentInteractionContext);
-    const custom = useMemo(() => destination.custom ? ViewContent.fromDescriptor(destination.custom) : null,
-        [destination.custom]);
+    const profile = useContext(DocumentProfileContext);
+    const custom = useMemo(() => destination.custom ? ViewContent.fromDescriptor(destination.custom, profile) : null,
+        [destination.custom, profile]);
     return (
         <View style={styles.container}>
             {custom ? (
                 <ContentInteractionContext.Provider value={contentInteraction(custom, parent)}>
                     <CustomContent viewContent={custom} />
                 </ContentInteractionContext.Provider>
-            ) : <AppstentView viewContent={inline ?? viewContent} />}
+            ) : (
+                <ContentScopeContext.Provider value={scope}>
+                    <AppstentView viewContent={inline ?? viewContent} />
+                </ContentScopeContext.Provider>
+            )}
         </View>
     );
 }

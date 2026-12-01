@@ -1,7 +1,8 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { ViewContent } from '../ViewContent';
-import { ContentScopeContext, useConfiguredContentRequest, useContentScope, useViewContentSnapshot } from '../useViewContent';
-import type { ViewDescriptor } from '../types/ViewContent';
+import { ContentScopeContext, DocumentProfileContext, useConfiguredContentRequest, useContentScope,
+    useViewContentSnapshot } from '../useViewContent';
+import type { ContentDocumentResolver, ViewDescriptor } from '../types/ViewContent';
 import { isDescriptor } from '../ViewDescriptor';
 import { Divider } from './views/Divider';
 import { SpacerView } from './views/SpacerView';
@@ -25,6 +26,7 @@ import { ContentDataContext, type ContentImageResolver } from '../providers/Cont
 import type { CustomContentDataProvider } from '../providers/CustomContentDataProvider';
 import { ContentStyleContext, createContentStyle, defaultContentStyle, type DesignTokenDocument }
     from '../providers/ContentStyleContext';
+import { ContentPreviewContext, type ContentPreviewOptions } from './ContentPreview';
 import { StyledContent } from './StyledContent';
 import { ContentInteractionContext, contentInteraction, contentAccessibility, type ContentActionHandler }
     from '../providers/ContentInteractionContext';
@@ -47,6 +49,10 @@ export interface AppstentViewProps {
     /** Legacy payload-only callback. */
     tapHandler?: (data: any) => void;
     customViewProvider?: CustomContentViewProvider;
+    /** Resolve includes and authored routes in this subtree through the host. */
+    resolveDocument?: ContentDocumentResolver;
+    /** Presentation controls for an embedded Preview surface. */
+    preview?: ContentPreviewOptions;
 }
 
 export const AppstentView: React.FC<AppstentViewProps> = ({
@@ -57,13 +63,22 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     tapHandler,
     onAction,
     customViewProvider: localCustomProvider,
+    resolveDocument,
+    preview,
 }) => {
+    const inheritedProfile = useContext(DocumentProfileContext);
     const viewContent = useMemo(
-        () => descriptor instanceof ViewContent ? descriptor : ViewContent.fromDescriptor(descriptor),
-        [descriptor]
+        () => descriptor instanceof ViewContent ? descriptor : ViewContent.fromDescriptor(descriptor, inheritedProfile),
+        [descriptor, inheritedProfile]
     );
+    const profile = viewContent.documentProfile ?? inheritedProfile;
     const { hasContent } = useViewContentSnapshot(viewContent);
-    const scope = useContentScope(viewContent);
+    const inheritedPreview = useContext(ContentPreviewContext);
+    const documentVersions = preview?.documentVersions;
+    const hostScope = useMemo(() => resolveDocument
+        ? { resolveDocument, documentVersions, request: undefined, documentIds: [] } : undefined,
+        [resolveDocument, documentVersions]);
+    const scope = useContentScope(viewContent, hostScope);
     const inheritedStyle = useContext(ContentStyleContext);
     const configuredRequest = useConfiguredContentRequest(!scope && !inheritedStyle && !designTokens);
     const request = scope ? scope.request : configuredRequest;
@@ -106,13 +121,19 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
 
     if (objectTypeStr === 'included') {
         return (
-            <ContentDataContext.Provider value={contentData}>
-                <ContentStyleContext.Provider value={style}>
-                    <CustomViewContext.Provider value={provider}>
-                        <IncludedView viewContent={viewContent} onAction={onAction} tapHandler={tapHandler} />
-                    </CustomViewContext.Provider>
-                </ContentStyleContext.Provider>
-            </ContentDataContext.Provider>
+            <ContentPreviewContext.Provider value={preview ?? inheritedPreview}>
+                <DocumentProfileContext.Provider value={profile}>
+                    <ContentDataContext.Provider value={contentData}>
+                        <ContentScopeContext.Provider value={scope}>
+                            <ContentStyleContext.Provider value={style}>
+                                <CustomViewContext.Provider value={provider}>
+                                    <IncludedView viewContent={viewContent} onAction={onAction} tapHandler={tapHandler} />
+                                </CustomViewContext.Provider>
+                            </ContentStyleContext.Provider>
+                        </ContentScopeContext.Provider>
+                    </ContentDataContext.Provider>
+                </DocumentProfileContext.Provider>
+            </ContentPreviewContext.Provider>
         );
     }
 
@@ -187,26 +208,30 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
         accessibility.accessibilityLabel = inferredLabel([viewContent], contentData.dataProvider, provider, dimensions);
     }
     return (
-        <ContentDataContext.Provider value={contentData}>
-            <ContentScopeContext.Provider value={scope}>
-                <ContentStyleContext.Provider value={style}>
-                    <CustomViewContext.Provider value={provider}>
-                        <ContentInteractionContext.Provider value={interaction}>
-                            <StyledContent
-                                content={viewContent}
-                                onPress={onPress}
-                                accessibility={nativeControl && !accessibility.accessibilityElementsHidden ? {} : accessibility}
-                                independentAccessibility={independentAccessibility}
-                                enabled={interaction.enabled}
-                                renderOverlay={overlay => <AppstentView viewContent={overlay} />}
-                            >
-                                {view}
-                            </StyledContent>
-                        </ContentInteractionContext.Provider>
-                    </CustomViewContext.Provider>
-                </ContentStyleContext.Provider>
-            </ContentScopeContext.Provider>
-        </ContentDataContext.Provider>
+        <ContentPreviewContext.Provider value={preview ?? inheritedPreview}>
+            <DocumentProfileContext.Provider value={profile}>
+            <ContentDataContext.Provider value={contentData}>
+                <ContentScopeContext.Provider value={scope}>
+                    <ContentStyleContext.Provider value={style}>
+                        <CustomViewContext.Provider value={provider}>
+                            <ContentInteractionContext.Provider value={interaction}>
+                                <StyledContent
+                                    content={viewContent}
+                                    onPress={onPress}
+                                    accessibility={nativeControl && !accessibility.accessibilityElementsHidden ? {} : accessibility}
+                                    independentAccessibility={independentAccessibility}
+                                    enabled={interaction.enabled}
+                                    renderOverlay={overlay => <AppstentView viewContent={overlay} />}
+                                >
+                                    {view}
+                                </StyledContent>
+                            </ContentInteractionContext.Provider>
+                        </CustomViewContext.Provider>
+                    </ContentStyleContext.Provider>
+                </ContentScopeContext.Provider>
+            </ContentDataContext.Provider>
+            </DocumentProfileContext.Provider>
+        </ContentPreviewContext.Provider>
     );
 };
 

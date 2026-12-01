@@ -2,7 +2,7 @@ import Ajv, { type ValidateFunction } from 'ajv';
 import { Platform } from 'react-native';
 import schema from './ViewContent.schema.json'; // AppstentAuthor/Shared/ViewContent.schema.json
 import { canonicalProperty, platformPropertyKeys, propertySource, resolvePlatformValue, versionedContentIssues, versionedNodeSchema } from './ViewContentPlatformValidation';
-import type { ViewDescriptor } from './types/ViewContent';
+import type { DocumentProfile, ViewDescriptor } from './types/ViewContent';
 
 // Children retain their authored keys for the next descriptor's validation.
 const descriptorSlots = new Set([
@@ -10,9 +10,11 @@ const descriptorSlots = new Set([
     'sections', 'tabs', 'tabContent', 'icon', 'includedContent',
 ]);
 
-export function readDescriptorProperty<T>(descriptor: ViewDescriptor, key: string, legacyKey?: string): T | undefined {
+export function readDescriptorProperty<T>(
+    descriptor: ViewDescriptor, key: string, legacyKey?: string, profile?: DocumentProfile,
+): T | undefined {
     const canonical = canonicalProperty(key);
-    const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined;
+    const platform = profile ?? (Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : undefined);
     const source = propertySource(descriptor, canonical, platform, legacyKey);
     const value = source === undefined ? undefined : descriptor[source];
     return (descriptorSlots.has(canonical) ? value : resolvePlatformValue(value, platform)) as T | undefined;

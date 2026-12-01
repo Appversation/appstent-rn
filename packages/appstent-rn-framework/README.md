@@ -31,6 +31,17 @@ const content = ViewContent.fromDescriptor({ type: 'text', text: 'Hello' });
 const view = <AppstentView viewContent={content} />;
 ```
 
+### Host-owned documents
+
+An embedded renderer can supply a document resolver for one `AppstentView` subtree and choose which authored platform overrides to apply.
+
+```tsx
+const content = ViewContent.fromDescriptor(authoredDocument, 'ios');
+const view = <AppstentView viewContent={content} resolveDocument={resolveAuthorizedDocument} />;
+```
+
+The resolver receives the identifier and `{ kind, signal }`. Return the original authored descriptor or `null` if the host cannot serve it. This subtree resolves nested includes and navigation destinations through the host, including when the SDK has a global configuration. The SDK bypasses its shared document cache for these reads and aborts obsolete requests. Keep the resolver stable for a revision and replace it when the host's authorization or content scope changes. Omitting the document profile keeps the SDK's runtime-platform default.
+
 ## Configuration
 
 Configure the SDK once during app startup with a client-visible Appstent publishable key scoped to the intended environment and documents. Include `readDesignTokens` permission for automatic environment tokens. `contentEnvironment` is optional and defaults to `prod`.

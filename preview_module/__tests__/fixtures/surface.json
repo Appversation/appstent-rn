@@ -1,0 +1,29 @@
+{
+  "type": "vStack",
+  "views": [
+    {
+      "type": "included",
+      "includedContent": {
+        "type": "text",
+        "dynamicText": "greeting",
+        "text": "Welcome",
+        "foregroundColor": "{theme.text}",
+        "tapHandlerName": "openDetails",
+        "tapHandlerData": { "item": "fixture" },
+        "accessibilityIdentifier": "details"
+      }
+    },
+    {
+      "type": "text",
+      "text": "Base title",
+      "ios:text": "iOS title",
+      "android:text": "Android title",
+      "ios:textAlignment": "center",
+      "ios:text_alignment": "trailing",
+      "ios:width": null,
+      "width": 80
+    },
+    { "type": "image", "source": "cover", "sourceType": "local" },
+    { "type": "custom", "customViewName": "sampleBadge" }
+  ]
+}

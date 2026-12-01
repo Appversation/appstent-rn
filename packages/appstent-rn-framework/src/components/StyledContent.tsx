@@ -1,9 +1,10 @@
-import React, { useContext, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View, type ViewProps, type ViewStyle } from 'react-native';
+import React, { useContext, useRef, useState } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewProps, type ViewStyle } from 'react-native';
 import type { ViewContent } from '../ViewContent';
 import { isDescriptor } from '../ViewDescriptor';
 import type { ViewDescriptor } from '../types/ViewContent';
 import { ContentAppearanceContext, useContentStyle } from '../providers/ContentStyleContext';
+import { ContentPreviewContext, previewPath } from './ContentPreview';
 import { useEntranceMotion } from './EntranceMotion';
 import { alignmentStyles, ContentFrameContext, ContentLayoutContext, contentFrame } from './ContentLayout';
 
@@ -22,6 +23,13 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export function StyledContent({
     content, children, onPress, accessibility, independentAccessibility, enabled, renderOverlay,
 }: StyledContentProps) {
+    const preview = useContext(ContentPreviewContext);
+    const path = previewPath(content);
+    const onSelect = preview?.onSelect;
+    const touchStart = useRef<{ x: number; y: number }>(null);
+    const selected = path && preview?.selectedPath === path
+        ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+            testID="appstent-preview-selection" style={[StyleSheet.absoluteFill, styles.selection]} /> : null;
     const motion = useEntranceMotion(content);
     const Surface = onPress
         ? (motion ? AnimatedPressable : Pressable)
@@ -31,6 +39,20 @@ export function StyledContent({
             accessible: false, focusable: false, importantForAccessibility: 'no' as const, testID: accessibility.testID,
         } : accessibility),
         onPress,
+        ...(path && onSelect && {
+            onTouchStart: ({ nativeEvent }: GestureResponderEvent) => {
+                touchStart.current = { x: nativeEvent.pageX, y: nativeEvent.pageY };
+            },
+            onTouchCancel: () => { touchStart.current = null; },
+            onTouchEnd: (event: GestureResponderEvent) => {
+                event.stopPropagation();
+                const start = touchStart.current;
+                touchStart.current = null;
+                if (!start) return;
+                const { pageX, pageY } = event.nativeEvent;
+                if (Math.hypot(pageX - start.x, pageY - start.y) <= 8) onSelect(path);
+            },
+        }),
         // A disabled descriptor cannot capture its ancestor's press or activate native descendants.
         pointerEvents: !enabled || (!onPress && content.type === 'image' && accessibility.accessibilityElementsHidden)
             ? 'none' as const : undefined,
@@ -119,6 +141,7 @@ export function StyledContent({
             <Surface {...interaction} style={[frame, alignment, { padding }, paint, { transform }, motion]}>
                 {semanticElement}
                 {layout}
+                {selected}
             </Surface>
         );
     }
@@ -179,11 +202,13 @@ export function StyledContent({
                     </ContentLayoutContext.Provider>
                 </View>
             )}
+            {selected}
         </Surface>
     );
 }
 
 const styles = StyleSheet.create({
+    selection: { borderColor: '#3478F6', borderWidth: 2 },
     surface: { flexGrow: 1, flexShrink: 1 },
     navigator: { alignSelf: 'stretch', flexGrow: 1, flexShrink: 1 },
 });

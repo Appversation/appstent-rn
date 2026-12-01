@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, SectionList, Platform, useColorScheme } from 'react-native';
 import { ViewContent } from '../../ViewContent';
-import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
+import { descriptorKey, isDescriptor } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { AppstentView } from '../AppstentView';
 import { ContentLayoutContext } from '../ContentLayout';
@@ -36,10 +36,10 @@ export function ListContentView({ viewContent }: { viewContent: ViewContent }) {
                 <SectionList
                     {...sharedProps}
                     sections={sections.map((section, index) => {
-                        const children = readDescriptorProperty<ViewDescriptor[]>(section, 'views');
+                        const children = viewContent.getFromDescriptor<ViewDescriptor[]>(section, 'views');
                         return {
                             key: descriptorKey(section, index),
-                            title: readDescriptorProperty<string>(section, 'title'),
+                            title: viewContent.getFromDescriptor<string>(section, 'title'),
                             data: Array.isArray(children) ? children : [],
                         };
                     })}

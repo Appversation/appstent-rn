@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing } from 'react-native';
+import { ContentPreviewContext } from './ContentPreview';
 import type { ViewContent } from '../ViewContent';
 
 const eligible = new Set(['text', 'image', 'hStack', 'vStack', 'zStack']);
@@ -64,6 +65,7 @@ export function useReducedMotion(observe: boolean) {
 }
 
 export function useEntranceMotion(content: ViewContent) {
+    const replay = useContext(ContentPreviewContext)?.motionReplay;
     const motion = entranceMotion(content);
     const { preset, fade, scale, slide, duration, delay, offset, axis, easing } = motion ?? {};
     const identity = content.nodeId ?? content.documentId ?? content.type;
@@ -72,7 +74,7 @@ export function useEntranceMotion(content: ViewContent) {
     const progress = progressRef.current;
     const reduced = useReducedMotion(!!motion);
     const skipped = useRef<string | null>(null);
-    const motionKey = motion && JSON.stringify([identity, preset, duration, delay, offset, axis, motion.easingName]);
+    const motionKey = motion && JSON.stringify([identity, preset, duration, delay, offset, axis, motion.easingName, replay]);
 
     useEffect(() => {
         if (!progress || !motionKey) return;

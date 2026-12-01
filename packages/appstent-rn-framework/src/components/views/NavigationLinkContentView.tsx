@@ -4,6 +4,7 @@ import { StackActions } from '@react-navigation/native';
 import type { ViewContent } from '../../ViewContent';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { contentAccessibility, useContentInteraction } from '../../providers/ContentInteractionContext';
+import { previewPath } from '../ContentPreview';
 import { AppstentView } from '../AppstentView';
 import { useControlLabel } from '../../providers/CustomContentViewProvider';
 import { contentDestinationScreen, ContentRouteContext, useContentNavigators } from '../ContentNavigator';
@@ -38,6 +39,7 @@ export const NavigationLinkContentView: React.FC<NavigationLinkContentViewProps>
             });
             stack?.dispatch(StackActions.push(contentDestinationScreen, {
                 route: custom ? undefined : route,
+                origin: previewPath(viewContent),
                 custom: custom ? viewContent.descriptor : undefined,
                 title: viewContent.get('barTitle'),
             }));

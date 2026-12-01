@@ -4,6 +4,7 @@ import { ViewContent } from '../../ViewContent';
 import { ContentDataContext } from '../../providers/ContentDataContext';
 import { ContentFormatUtil } from '../../utils/ContentFormatUtil';
 import { ContentAppearanceContext, useContentStyle } from '../../providers/ContentStyleContext';
+import { ContentPreviewContext } from '../ContentPreview';
 import { renderInlineMarkdown } from './InlineMarkdown';
 
 interface TextViewProps {
@@ -42,6 +43,7 @@ export const TextView: React.FC<TextViewProps> = ({ viewContent, fallbackText, d
     const { dataProvider } = useContext(ContentDataContext);
     const contentStyle = useContentStyle();
     const appearance = useContext(ContentAppearanceContext);
+    const resolveFont = useContext(ContentPreviewContext)?.resolveFontFamily;
     const field = viewContent.get<string>('dynamicText');
     const dynamicText = field ? dataProvider?.stringForFieldName(field) : undefined;
     const text = dynamicText ?? (viewContent.get<string>('previewText') || viewContent.get<string>('text')) ?? fallbackText;
@@ -68,7 +70,7 @@ export const TextView: React.FC<TextViewProps> = ({ viewContent, fallbackText, d
         fontSize,
         lineHeight: Math.round(fontSize * 1.25),
         includeFontPadding: false,
-        fontFamily: semanticSize === undefined && hasExplicitSize && !font.startsWith('{') ? font : undefined,
+        fontFamily: semanticSize === undefined && hasExplicitSize && !font.startsWith('{') ? (resolveFont ? resolveFont(font) : font) : undefined,
         fontWeight: emphasis.includes('bold') ? 'bold' : weight ?? (font === 'headline' ? 'bold' : undefined),
         fontStyle: emphasis.includes('italic') ? 'italic' : undefined,
         textDecorationLine: emphasis.includes('underline') ? 'underline' : defaultStyle?.textDecorationLine,

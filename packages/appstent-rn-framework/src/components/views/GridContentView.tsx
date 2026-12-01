@@ -1,7 +1,7 @@
 import React, { useContext, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { ViewContent } from '../../ViewContent';
-import { descriptorKey, isDescriptor, readDescriptorProperty } from '../../ViewDescriptor';
+import { descriptorKey, isDescriptor } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { useContentStyle } from '../../providers/ContentStyleContext';
 import { AppstentView } from '../AppstentView';
@@ -58,9 +58,9 @@ export function GridContentView({ viewContent }: { viewContent: ViewContent }) {
         tracks = config.map(track => {
             // Width is the contract's track extent on both axes. Older RN
             // descriptors also used height keys for horizontal grid rows.
-            const number = (key: string, legacy: string) => style.number(readDescriptorProperty(track, key,
+            const number = (key: string, legacy: string) => style.number(viewContent.getFromDescriptor(track, key,
                 horizontal ? legacy : undefined));
-            const type = readDescriptorProperty(track, 'itemType');
+            const type = viewContent.getFromDescriptor(track, 'itemType');
             const min = Math.max(0, number('minWidth', 'minHeight') ?? 0);
             return {
                 type: type === 'fixed' || type === 'flexible' ? type : 'adaptive',

@@ -1,6 +1,7 @@
 import {
     CacheStatus,
     ContentEnvironmentValidationResult,
+    DocumentProfile,
     ViewContentConfig,
     ViewContentRequestErrorDetails,
     ViewDescriptor
@@ -192,7 +193,10 @@ export class ViewContent {
         }
     }
 
-    constructor(content: string | ViewDescriptor, requestContext = ViewContent.getRequestContext()) {
+    constructor(
+        content: string | ViewDescriptor, requestContext = ViewContent.getRequestContext(),
+        readonly documentProfile?: DocumentProfile,
+    ) {
         if (typeof content === 'string') {
             this.documentId = content;
             this.requestContext = requestContext;
@@ -204,8 +208,8 @@ export class ViewContent {
     }
 
     /** Create loaded content from an inline descriptor. */
-    static fromDescriptor(descriptor: unknown): ViewContent {
-        return new ViewContent(isDescriptor(descriptor) ? descriptor : {});
+    static fromDescriptor(descriptor: unknown, profile?: DocumentProfile): ViewContent {
+        return new ViewContent(isDescriptor(descriptor) ? descriptor : {}, undefined, profile);
     }
 
     /** Read the complete decoded descriptor, including custom payload fields. */
@@ -219,7 +223,9 @@ export class ViewContent {
             const property = key.replace(/^(ios|android):/, '');
             return !includeReservedKeys.has(property) && !property.startsWith('__appstentPreview');
         });
-        return ViewContent.fromDescriptor({ ...this.viewDescriptor, ...Object.fromEntries(overrides) });
+        return ViewContent.fromDescriptor(
+            { ...this.viewDescriptor, ...Object.fromEntries(overrides) }, this.documentProfile ?? wrapper.documentProfile,
+        );
     }
 
     get isLoaded(): boolean {
@@ -317,7 +323,12 @@ export class ViewContent {
     }
 
     get<T>(key: string, legacyKey?: string): T | undefined {
-        return readDescriptorProperty<T>(this.viewDescriptor, key, legacyKey);
+        return this.getFromDescriptor<T>(this.viewDescriptor, key, legacyKey);
+    }
+
+    /** Read a nested entry using the same authored platform rules as this document. */
+    getFromDescriptor<T>(descriptor: ViewDescriptor, key: string, legacyKey?: string): T | undefined {
+        return readDescriptorProperty<T>(descriptor, key, legacyKey, this.documentProfile);
     }
 
     getArray<T>(key: string): T[] {

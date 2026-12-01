@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 import type { DimensionValue, ViewStyle } from 'react-native';
 import type { ViewContent } from '../ViewContent';
-import { isDescriptor, readDescriptorProperty } from '../ViewDescriptor';
+import { isDescriptor } from '../ViewDescriptor';
 import { ContentFormatUtil } from '../utils/ContentFormatUtil';
 import type { createContentStyle } from '../providers/ContentStyleContext';
 
@@ -58,7 +58,7 @@ export function contentFrame(
         const wantsFill = fill === 'fillMaxSize' || fill === 'fillMax' + suffix || content.get('fillMax' + suffix) === true;
         const fixed = content.get('fixed' + suffix) === true;
         const childUsesAvailable = children.some(child => {
-            const read = (key: string) => readDescriptorProperty(child, key);
+            const read = (key: string) => content.getFromDescriptor(child, key);
             const childFill = read('fillModifier');
             if (childFill === 'fillMaxSize' || childFill === 'fillMax' + suffix ||
                 read('fillMax' + suffix) === true) return true;
