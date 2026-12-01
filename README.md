@@ -15,7 +15,7 @@ A React Native library for CMS-driven rendering engine that generates React Nati
 ## Features
 
 - CMS-driven view generation from JSON
-- Expo-compatible
+- Expo example app for development
 - TypeScript support
 - Monorepo structure for easy development and testing
 
@@ -23,32 +23,34 @@ A React Native library for CMS-driven rendering engine that generates React Nati
 
 ### Prerequisites
 
-- Node.js (v14 or later)
-- Yarn
-- Expo CLI
+- Node.js 20.19.4 or newer
+- Yarn Classic 1.22.22
 
 ### Installation
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/your-username/appstent-rn.git
+git clone https://github.com/Appversation/appstent-rn.git
 cd appstent-rn
 ```
 
 2. Install dependencies:
 ```bash
-yarn install
+yarn install --frozen-lockfile
 ```
 
 3. Start the example app:
 ```bash
-cd example
 yarn start
 ```
 
 ## Development
 
 See the [SDK parity review and implementation handoff](docs/sdk-parity-review.md) for the ViewContent contract gaps and follow-up tasks.
+
+See the [renderer integration and SDK publishing plan](docs/renderer-integration-plan.md) for the npm release and the AppstentAuthor, iOS Preview, and Android Preview integrations.
+
+Run `yarn workspace @appstent/react-native typecheck` and `yarn workspace @appstent/react-native test --runInBand` to verify the SDK. Run `npm run sdk:pack` to build declarations, check the package contents, and write the candidate tarball and its reported checksums. The tarball is written to `dist/sdk/`. See the [SDK setup guide](packages/appstent-rn-framework/README.md) for the peer dependencies and native build steps.
 
 ### Host data and images
 
