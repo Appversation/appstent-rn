@@ -50,7 +50,17 @@ Metro maps the mobile-only imports to fixture adapters. Stack and tabs use React
 ## Runtime and SDK pins
 
 - React Native macOS 0.81.2 declares React Native 0.81.5 and React `^19.1.4`. The frozen SDK 0.0.5 archive declares React `19.1.0`. This private fixture installs the exact archive with npm's peer enforcement disabled locally and validates a single React 19.1.4 resolution from the SDK, React Native macOS, and shared shell. The entry point also checks the running React version, macOS platform, and Hermes. A distribution candidate needs compatible published peer metadata. [React Native macOS 0.81.2 release](https://github.com/microsoft/react-native-macos/releases/tag/v0.81.2)
-- SDK 0.0.5 has tarball SHA-256 `77c8b0dc050f2d1b9bd338303ceb48b5a71d954655d440db4dd1f0130c55fb25` and schema SHA-256 `59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962`. The mobile Preview module's checked-in lock still installs 0.0.3. That release lacks the package-manifest export and the newer profile and revision APIs expected by the current shell.
+- SDK 0.0.5 has tarball SHA-256 `77c8b0dc050f2d1b9bd338303ceb48b5a71d954655d440db4dd1f0130c55fb25` and schema SHA-256 `59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962`. The mobile Preview module also pins this archive.
+
+## Consume the RN4 framework candidate
+
+Verify the checksum of `appstent-preview-macos-0.0.1.zip` before extracting it
+with `ditto -x -k`. The extracted directory contains both framework bundles and
+`delivery.json` with the SDK, React Native macOS, Hermes and lockfile pins.
+Point AppstentAuthor's `APPSTENT_RN_FRAMEWORK_DIR` at that directory and set
+`APPSTENT_REQUIRE_RN_PREVIEW=YES`. Its existing embed phase signs both
+frameworks with the host identity. The renderer is arm64, matching the current
+AppstentAuthor Release target.
 
 ## SDK dependency inventory
 

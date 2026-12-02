@@ -1,5 +1,6 @@
 import AppstentPreviewBridge
 import AVFoundation
+import Network
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
@@ -21,6 +22,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     private var controlChecks = Set<String>()
     private var media: [String: FixtureCamera] = [:]
     private var pendingLeft: APPreviewDocumentReply?
+    private var offlineMonitor: NWPathMonitor?
 
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
@@ -30,6 +32,27 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func start(window: UIWindow) {
+        guard ProcessInfo.processInfo.arguments.contains("--require-offline") else {
+            startPreview(window: window)
+            return
+        }
+        let monitor = NWPathMonitor()
+        offlineMonitor = monitor
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self, let monitor = self.offlineMonitor else { return }
+            monitor.cancel()
+            self.offlineMonitor = nil
+            guard path.status == .unsatisfied else {
+                NSLog("RN2 FAIL expected an unsatisfied network path at launch")
+                return
+            }
+            NSLog("RN2 offline path unsatisfied")
+            self.startPreview(window: window)
+        }
+        monitor.start(queue: .main)
+    }
+
+    private func startPreview(window: UIWindow) {
         delegate.dependencyProvider = RCTAppDependencyProvider()
         let factory = RCTReactNativeFactory(delegate: delegate)
         self.factory = factory
@@ -147,7 +170,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     private func captureBeforeUpdate(remainingAttempts: Int) {
         guard remainingAttempts > 0 else { NSLog("RN2 FAIL initial media never became ready"); return }
-        guard left.capture(revision: "r1") != nil, right.capture(revision: "r1") != nil else {
+        guard hasReadyVideo(in: left.layer, clip: "left_r1"),
+              hasReadyVideo(in: right.layer, clip: "right_r1"),
+              left.capture(revision: "r1") != nil, right.capture(revision: "r1") != nil else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
                 self?.captureBeforeUpdate(remainingAttempts: remainingAttempts - 1)
             }
@@ -171,7 +196,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             reply(["type": "text", "text": "OBSOLETE LEFT"])
             NSLog("RN2 late reply left:r1")
-            self?.captureFinalRevisions()
+            self?.captureFinalRevisions(remainingAttempts: 40)
         }
     }
 
@@ -180,16 +205,32 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
              scenario)
     }
 
-    private func captureFinalRevisions() {
+    private func captureFinalRevisions(remainingAttempts: Int) {
+        guard remainingAttempts > 0 else { NSLog("RN2 FAIL updated media never became ready"); return }
+        guard hasReadyVideo(in: left.layer, clip: "left_r2"),
+              let leftImage = left.capture(revision: "r2"), let rightImage = right.capture(revision: "r1") else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.captureFinalRevisions(remainingAttempts: remainingAttempts - 1)
+            }
+            return
+        }
         expectRejected(left, "r1", "left-after-late-reply")
         expectRejected(right, "r2", "wrong-surface-revision")
-        guard save(left, "r2", "left-r2.png"), save(right, "r1", "right-r1.png") else { return }
+        guard save(leftImage, "left-r2.png"), save(rightImage, "right-r1.png") else { return }
         guard let parent = right.superview else { NSLog("RN2 FAIL missing right parent"); return }
         right.removeFromSuperview()
         expectRejected(right, "r1", "detached-after-frame")
         reattachingRight = true
         parent.addSubview(right)
         expectRejected(right, "r1", "reattached-before-frame")
+    }
+
+    private func hasReadyVideo(in layer: CALayer, clip: String) -> Bool {
+        if let player = layer as? AVPlayerLayer, player.isReadyForDisplay,
+           let asset = player.player?.currentItem?.asset as? AVURLAsset {
+            return asset.url.lastPathComponent == clip + ".mp4"
+        }
+        return layer.sublayers?.contains { hasReadyVideo(in: $0, clip: clip) } ?? false
     }
 
     private func confirmReattachedCapture() {
@@ -216,8 +257,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     private func save(_ view: APPreviewSurface, _ revision: String, _ name: String) -> Bool {
-        guard let image = view.capture(revision: revision), let data = image.pngData(),
-              let cgImage = image.cgImage else { NSLog("RN2 FAIL missing capture %@", name); return false }
+        guard let image = view.capture(revision: revision) else { NSLog("RN2 FAIL missing capture %@", name); return false }
+        return save(image, name)
+    }
+
+    private func save(_ image: UIImage, _ name: String) -> Bool {
+        guard let data = image.pngData(), let cgImage = image.cgImage else {
+            NSLog("RN2 FAIL invalid capture %@", name)
+            return false
+        }
         let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         do {
             try data.write(to: directory.appendingPathComponent(name), options: .atomic)

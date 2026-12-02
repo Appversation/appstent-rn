@@ -9,7 +9,8 @@ import subprocess
 from pathlib import Path
 
 
-def main(path: Path, capture_dir: Path | None, platform: str | None, media: bool = False, controls: bool = False) -> None:
+def main(path: Path, capture_dir: Path | None, platform: str | None, media: bool = False,
+         controls: bool = False, offline: bool = False) -> None:
     lines = path.read_text().splitlines()
 
     def positions(message: str) -> list[int]:
@@ -36,6 +37,11 @@ def main(path: Path, capture_dir: Path | None, platform: str | None, media: bool
                 "PASS native attachment and revision sequence")
     if not layout < attach < frame < accepted < left < stale < done:
         raise SystemExit("The native frame or revision events arrived out of order")
+    if offline:
+        runtime = positions("runtimeReady")
+        if not runtime or once("offline path unsatisfied") >= runtime[0]:
+            raise SystemExit("Expected an unsatisfied network path before React Native startup")
+        print("PASS: the default network path was unsatisfied before React Native started")
     for request in ("request left r1 shared", "request left r2 shared", "request right r1 shared"):
         once(request)
     if any("frameReady" in line and "attached=false" in line for line in lines):
@@ -107,6 +113,7 @@ if __name__ == "__main__":
     parser.add_argument("--platform", choices=("ios", "android"))
     parser.add_argument("--media", action="store_true", help="Check media PNGs and in-flight invalidation on macOS")
     parser.add_argument("--controls", action="store_true", help="Check native revision-local control events")
+    parser.add_argument("--offline", action="store_true", help="Require the iOS fixture's offline launch check")
     args = parser.parse_args()
     if bool(args.capture_dir) != bool(args.platform):
         parser.error("--capture-dir and --platform must be used together")
@@ -114,4 +121,4 @@ if __name__ == "__main__":
         parser.error("--media requires --capture-dir and --platform")
     if args.controls and not args.capture_dir:
         parser.error("--controls requires --capture-dir and --platform")
-    main(args.log, args.capture_dir, args.platform, args.media, args.controls)
+    main(args.log, args.capture_dir, args.platform, args.media, args.controls, args.offline)

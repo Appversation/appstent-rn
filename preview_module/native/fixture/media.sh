@@ -5,7 +5,7 @@ fixture=$1
 sources=$(cd "$(dirname "$0")" && pwd)
 clips=$(mktemp -d)
 trap 'rm -rf "$clips"' EXIT
-xcrun swift "$sources/ios/MakeMedia.swift" "$clips"
+xcrun swift -module-cache-path "$clips/module-cache" "$sources/ios/MakeMedia.swift" "$clips"
 raw="$fixture/android/app/src/main/res/raw"
 assets="$fixture/ios/AppstentRNFramework/Images.xcassets"
 mkdir -p "$raw"

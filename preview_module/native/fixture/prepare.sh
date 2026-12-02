@@ -1,23 +1,25 @@
 #!/bin/bash
 set -euo pipefail
 
-if [[ $# != 1 || -e "$1" ]]; then
-  echo "Pass a new absolute directory for the disposable native fixture." >&2
-  exit 1
-fi
-
 module=$(cd "$(dirname "$0")/../.." && pwd)
 repo=$(dirname "$module")
 template="$repo/packages/appstent-rn-framework"
-candidate="$repo/dist/sdk/appstent-react-native-0.0.5.tgz"
-test -f "$candidate"
-mkdir -p "$1"
-fixture=$(cd "$1" && pwd)
-rsync -a --exclude node_modules "$module/" "$fixture/"
+if [[ $# == 1 ]]; then
+  set -- "$repo/dist/sdk/appstent-react-native-0.0.5.tgz" "$1"
+elif [[ $# != 2 ]]; then
+  echo "Usage: $0 [sdk-tarball] new-fixture-directory" >&2
+  exit 2
+fi
+
+fixture=$(node "$module/native/delivery/stage-mobile.cjs" "$1" "$2")
 rsync -a --exclude Pods --exclude '*.xcworkspace' --exclude .xcode.env.local "$template/ios/" "$fixture/ios/"
 rsync -a --exclude .gradle --exclude .cxx --exclude build --exclude local.properties "$template/android/" "$fixture/android/"
 cp "$module/native/fixture/ios/AppDelegate.swift" "$fixture/ios/AppstentRNFramework/"
+cp "$module/native/fixture/ios/Podfile.lock" "$fixture/ios/"
 cp "$module/native/fixture/android/MainActivity.kt" "$fixture/android/app/src/main/java/com/appstentrnframework/"
+mkdir -p "$fixture/native/fixture/ios"
+cp "$module/native/fixture/verify.py" "$fixture/native/fixture/"
+cp "$module/native/fixture/ios/VerifyMedia.swift" "$fixture/native/fixture/ios/"
 /usr/bin/python3 - "$fixture" <<'PY'
 from pathlib import Path
 import plistlib
@@ -65,8 +67,5 @@ patch('android/app/src/main/java/com/appstentrnframework/MainApplication.kt',
 PY
 bash "$module/native/fixture/media.sh" "$fixture"
 cd "$fixture"
-npm ci --no-audit --no-fund
-npm install --no-save --ignore-scripts --no-audit --no-fund "$candidate" \
-  @react-native-community/cli@20.0.0 @react-native-community/cli-platform-ios@20.0.0 \
-  @react-native-community/cli-platform-android@20.0.0
+npm ci --ignore-scripts --no-audit --no-fund
 printf '%s\n' "$fixture"

@@ -1,19 +1,34 @@
 # React Native Preview module
 
-This private module registers `AppstentPreview` through `index.js`. Its standalone npm lockfile records the integrity of the published `@appstent/react-native@0.0.3` baseline selected from `next`. The RN2 document and presentation hooks require the local `0.0.5` SDK candidate until a new SDK is published and pinned. The SDK schema SHA-256 is `59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962`.
+This private module registers `AppstentPreview` through `index.js`. The mobile lockfile pins the verified SDK `0.0.5` tarball, which contains the RN2 document and presentation hooks. The SDK schema SHA-256 is `59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962`.
 
-Run from the repository root with Node 20.19.4 or newer and Yarn Classic. Install the candidate over the baseline using `--no-save` so the registry pin stays reproducible.
+Run from the repository root with Node 20.19.4 or newer. Use the retained SDK 0.0.5 archive from RN2. The stage command checks its SHA-256 against the pin. Stage the mobile source package and install its frozen dependencies in a fresh directory.
+
+If the archive is missing, rebuild it from the SDK source in a clean checkout using
+`yarn install --frozen-lockfile` and `npm run sdk:pack`. The rebuilt archive must
+match the pin before it can be used.
 
 ```sh
-yarn install --frozen-lockfile
-npm run sdk:pack
-cd preview_module
-npm ci
-npm install --no-save --ignore-scripts ../dist/sdk/appstent-react-native-0.0.5.tgz
+node preview_module/native/delivery/stage-mobile.cjs \
+  dist/sdk/appstent-react-native-0.0.5.tgz /tmp/appstent-preview-mobile
+cd /tmp/appstent-preview-mobile
+npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run bundle -- --platform ios --out /tmp/appstent-preview-ios.js
 npm run bundle -- --platform android --out /tmp/appstent-preview-android.js
+```
+
+To hand off the source package, archive a fresh staging directory before
+installing dependencies. Name the archive using the renderer version in
+`delivery.json` and distribute its SHA-256 alongside it.
+
+```sh
+cd /tmp
+node /path/to/AppstentRN/preview_module/native/delivery/stage-mobile.cjs \
+  /path/to/appstent-react-native-0.0.5.tgz appstent-preview-mobile-0.0.1
+COPYFILE_DISABLE=1 tar -czf appstent-preview-mobile-0.0.1.tgz appstent-preview-mobile-0.0.1
+shasum -a 256 appstent-preview-mobile-0.0.1.tgz > appstent-preview-mobile-0.0.1.tgz.sha256
 ```
 
 ## Bridge draft
@@ -43,15 +58,24 @@ The adapters discover authored video inside the mounted React presentation for t
 
 Register host-owned camera or video after setting each snapshot. On iOS, call `registerMediaLayer(_:revision:frame:)` with the dedicated Preview layer and a provider for the current revision. Use `APPreviewImageFromPixelBuffer` with frames from `AVCaptureVideoDataOutput` and apply the preview's orientation and mirroring to the supplied image. On Android, call `registerMediaView(view, revision) { … }` with its `SurfaceView` or with a `TextureView` that fills a dedicated `FrameLayout`. The callback must attest that the producer presented a frame for that revision. Registration is cleared on snapshot replacement. Register the source again if its producer changes within the revision. Android composition follows the regular view draw order for these sources. Protected media or overlays outside the Preview view require a separate host integration.
 
-From the repo root, build the local SDK candidate and prepare the disposable bare React Native project.
+From the repository root, prepare the disposable bare React Native consumer with the same archive.
 
 ```sh
-npm run sdk:pack
-bash preview_module/native/fixture/prepare.sh /tmp/appstent-rn2-fixture
+bash preview_module/native/fixture/prepare.sh \
+  dist/sdk/appstent-react-native-0.0.5.tgz /tmp/appstent-rn4-fixture
 ```
 
-From the fixture's iOS directory, run `RCT_USE_RN_DEP=1 RCT_USE_PREBUILT_RNCORE=1 pod install` and build the Release scheme `AppstentRNFramework` for a simulator. From the Android directory, build with `bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a`. Both fixture apps use bundle ID `com.appstent.rn2fixture`.
+From the fixture's iOS directory, run `RCT_USE_RN_DEP=1 RCT_USE_PREBUILT_RNCORE=1 pod install --deployment` with CocoaPods 1.17.0 and build the Release scheme `AppstentRNFramework` for a simulator. From the Android directory, build with `bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a`. Both fixture apps use bundle ID `com.appstent.rn2fixture`.
 
 The fixture mounts two React roots in one runtime. It holds the right root off-window after JS layout, waits for its attached frame, replaces the left root's revision while both are attached and its include is pending, then delivers the obsolete reply. It plays distinct H.264 clips through authored video nodes and feeds deterministic camera-preview buffers into native layers. It writes `left-r1-before-update.png`, `right-r1-during-update.png`, `left-r2.png`, and `right-r1.png` to the iOS app's Documents directory or the Android app's external files directory. Export the files with the platform prefix and pass the native `RN2` event log to `native/fixture/verify.py` with `--capture-dir`, `--platform`, `--media`, and `--controls`. The media check uses macOS Vision and Core Graphics to confirm the rendered labels and media pixels. The camera fixture checks native composition with synthetic input. Live camera hardware and production host integration are separate acceptance checks.
+
+For iOS offline verification, sign the fixture with an Apple Development identity
+and a profile that includes the test device. Connect by USB and launch the
+installed build once with networking available to complete any first-launch
+provisioning check. Then turn off the device's networking and cold-launch the same
+installation with `--require-offline`. The fixture requires an unsatisfied
+default network path before starting React Native. Pass `--offline` to the log
+verifier to require that event before runtime readiness.
+[Apple provisioning profile updates](https://developer.apple.com/help/account/provisioning-profiles/provisioning-profile-updates/)
 
 Authoring WebSocket delivery is verified in the RN5 and RN6 host phases.
