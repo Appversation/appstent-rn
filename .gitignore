@@ -2,6 +2,7 @@
 node_modules/
 package-lock.json
 !/preview_module/package-lock.json
+!/preview_module/native/fixture/macos/package-lock.json
 .pnp/
 .pnp.js
 

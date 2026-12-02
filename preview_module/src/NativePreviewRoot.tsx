@@ -19,7 +19,7 @@ interface NativeBridge {
     cancelDocument(surfaceId: string, revision: string, requestId: number): void;
 }
 
-export function NativePreviewRoot({ surfaceId }: { surfaceId: string }) {
+export function NativePreviewRoot({ surfaceId, systemImageScheme }: { surfaceId: string; systemImageScheme?: string }) {
     const bridge = NativeModules.AppstentPreviewBridge as NativeBridge | undefined;
     const [state, setState] = useState<SnapshotMessage>();
 
@@ -39,6 +39,9 @@ export function NativePreviewRoot({ surfaceId }: { surfaceId: string }) {
 
     const host = useMemo<PreviewHost | undefined>(() => bridge && ({
         onEvent: event => bridge.emitEvent(event),
+        resolveImage: systemImageScheme
+            ? (name, kind) => kind === 'system' ? { uri: `${systemImageScheme}://symbol/${encodeURIComponent(name)}` } : undefined
+            : undefined,
         async resolveDocument({ surfaceId: id, revision, requestId, identifier, kind, signal }) {
             if (signal.aborted) return null;
             const cancel = () => bridge.cancelDocument(id, revision, requestId);
@@ -50,7 +53,7 @@ export function NativePreviewRoot({ surfaceId }: { surfaceId: string }) {
                 signal.removeEventListener('abort', cancel);
             }
         },
-    }), [bridge]);
+    }), [bridge, systemImageScheme]);
 
     const current = state?.surfaceId === surfaceId ? state : undefined;
     const json = current?.json;

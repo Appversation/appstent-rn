@@ -1,0 +1,118 @@
+{
+  "left": {
+    "left-r1": {
+      "designTokens": { "theme": { "surface": { "$value": "#E4EEF9" } } },
+      "document": {
+        "type": "vStack", "width": 402, "height": 874, "padding": 32, "spacing": 20,
+        "backgroundColor": "{theme.surface}",
+        "views": [
+          { "type": "text", "text": "Left generic", "ios:text": "Left iOS revision 1", "android:text": "Left Android", "fontSize": 26 },
+          { "type": "included", "source": "shared" },
+          { "type": "video", "source": "left_r1.mp4", "sourceType": "local", "width": 160, "height": 100,
+            "scalingMode": "scaledToFill", "autoplay": true, "autoLoop": true, "isMuted": true }
+        ]
+      },
+      "includes": {
+        "shared": {
+          "type": "text", "text": "Left included action", "width": 280, "height": 56, "padding": 16,
+          "backgroundColor": "#AFCCE9", "accessibilityIdentifier": "inspect", "accessibilityLabel": "Inspect left",
+          "tapHandlerName": "inspect", "tapHandlerData": { "value": "left-r1" }
+        }
+      }
+    },
+    "left-features": {
+      "designTokens": {},
+      "document": {
+        "type": "vStack", "width": 402, "height": 874, "padding": 20, "spacing": 10, "backgroundColor": "#F2F2F2",
+        "views": [
+          { "type": "navigationView", "height": 135, "barTitle": "Authored stack", "views": [
+            { "type": "navigationLink", "route": "detail", "accessibilityLabel": "Open detail",
+              "triggerView": { "type": "text", "text": "Open detail", "height": 42, "backgroundColor": "#DACCEE" } }
+          ] },
+          { "type": "tabbedView", "height": 100, "tabs": [
+            { "type": "tab", "title": "Alpha tab", "tabContent":
+              { "type": "text", "text": "Alpha content", "height": 44, "width": 190, "backgroundColor": "#DDA14C" } },
+            { "type": "tab", "title": "Beta tab", "tabContent":
+              { "type": "text", "text": "Beta content", "height": 44, "width": 190, "backgroundColor": "#63AF47" } }
+          ] },
+          { "type": "tabbedView", "tabStyle": "pageStyle", "pageIndexMode": "show", "effects": "3DRotate", "rotationAngle": -38, "height": 135, "tabs": [
+            { "type": "tab", "title": "First page", "tabContent":
+              { "type": "text", "text": "Page one", "height": 46, "width": 210, "backgroundColor": "#8E65E5" } },
+            { "type": "tab", "title": "Second page", "tabContent":
+              { "type": "text", "text": "Page two", "height": 46, "width": 210, "backgroundColor": "#F39D45" } }
+          ] },
+          { "type": "gradientView", "height": 50, "width": 310, "colors": ["#DD1020", "#193CE2"],
+            "startPoint": "leading", "endPoint": "trailing" },
+          { "type": "progressView", "progressType": "circular", "progress": 75, "total": 100,
+            "label": "SVG progress", "progressTintColor": "#087D5A" },
+          { "type": "hStack", "height": 44, "spacing": 12, "views": [
+            { "type": "image", "source": "star.fill", "sourceType": "system", "width": 44, "height": 44 },
+            { "type": "image", "source": "directions-car", "sourceType": "system", "width": 44, "height": 44 }
+          ] },
+          { "type": "webView", "width": 310, "height": 110, "sourceType": "embedded",
+            "source": "<html><body style='background:#e0f3ff'>RN3 WebKit fixture</body></html>" }
+        ]
+      },
+      "routes": {
+        "detail": { "type": "text", "text": "Host-owned detail", "height": 52, "width": 235, "backgroundColor": "#E1B633" }
+      }
+    },
+    "left-vertical-pager": {
+      "designTokens": {},
+      "document": {
+        "type": "vStack", "width": 402, "height": 874, "padding": 20,
+        "views": [
+          { "type": "tabbedView", "tabStyle": "pageStyle", "pagerAxis": "vertical", "pageIndexMode": "show",
+            "effects": "3DRotate", "rotationAngle": -38, "height": 160, "tabs": [
+            { "type": "tab", "title": "Top page", "tabContent":
+              { "type": "text", "text": "Top", "height": 55, "backgroundColor": "#8E65E5" } },
+            { "type": "tab", "title": "Bottom page", "tabContent":
+              { "type": "text", "text": "Bottom", "height": 55, "backgroundColor": "#F39D45" } }
+          ] }
+        ]
+      }
+    },
+    "left-r2": {
+      "designTokens": { "theme": { "surface": { "$value": "#FBE8D8" } } },
+      "document": {
+        "type": "vStack", "width": 402, "height": 874, "padding": 32, "spacing": 20,
+        "backgroundColor": "{theme.surface}",
+        "views": [
+          { "type": "text", "text": "Left generic", "ios:text": "Left iOS revision 2", "android:text": "Left Android", "fontSize": 26 },
+          { "type": "included", "source": "shared" },
+          { "type": "video", "source": "left_r2.mp4", "sourceType": "local", "width": 160, "height": 100,
+            "scalingMode": "scaledToFill", "autoplay": true, "autoLoop": true, "isMuted": true }
+        ]
+      },
+      "includes": {
+        "shared": {
+          "type": "text", "text": "Updated left action", "width": 280, "height": 56, "padding": 16,
+          "backgroundColor": "#E9BB9A", "accessibilityIdentifier": "inspect", "accessibilityLabel": "Inspect updated left",
+          "tapHandlerName": "inspect", "tapHandlerData": { "value": "left-r2" }
+        }
+      }
+    }
+  },
+  "right": {
+    "right-r1": {
+      "designTokens": { "theme": { "surface": { "$value": "#E7F4E5" } } },
+      "document": {
+        "type": "vStack", "width": 402, "height": 874, "padding": 32, "spacing": 20,
+        "backgroundColor": "{theme.surface}",
+        "views": [
+          { "type": "text", "text": "Right generic", "ios:text": "Right iOS revision 1", "android:text": "Right Android", "fontSize": 26 },
+          { "type": "included", "source": "shared" },
+          { "type": "video", "source": "right_r1.mp4", "sourceType": "local", "width": 160, "height": 100,
+            "scalingMode": "scaledToFill", "autoplay": true, "autoLoop": true, "isMuted": true }
+        ]
+      },
+      "includes": {
+        "shared": {
+          "type": "text", "text": "Right included action", "width": 280, "height": 56, "padding": 16,
+          "backgroundColor": "#B4D7B0", "accessibilityIdentifier": "inspect", "accessibilityLabel": "Inspect right",
+          "tapHandlerName": "inspect", "tapHandlerData": { "value": "right-r1" }
+        }
+      }
+    }
+  }
+}

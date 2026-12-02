@@ -1,0 +1,33 @@
+require_relative 'node_modules/react-native-macos/scripts/react_native_pods'
+
+platform :osx, '26.0'
+project 'RN3Fixture.xcodeproj'
+
+# Prove the AppKit bridge and Hermes before testing Fabric.
+ENV['RCT_NEW_ARCH_ENABLED'] = '0'
+ENV['RCT_USE_PREBUILT_RNCORE'] = '0'
+ENV['RCT_USE_RN_DEP'] = '0'
+prepare_react_native_project!
+
+target 'RN3Fixture' do
+  pod 'RNCAsyncStorage', :path => './node_modules/@react-native-async-storage/async-storage'
+  pod 'react-native-safe-area-context', :path => './node_modules/react-native-safe-area-context'
+  pod 'RNSVG', :path => './node_modules/react-native-svg'
+  pod 'react-native-webview', :path => './node_modules/react-native-webview'
+
+  use_react_native!(
+    :path => './node_modules/react-native-macos',
+    :app_path => __dir__
+  )
+
+  post_install do |installer|
+    react_native_post_install(installer, './node_modules/react-native-macos')
+    resource_targets = ['RNCAsyncStorage-RNCAsyncStorage_resources', 'RNSVG-RNSVGFilters']
+    installer.pods_project.targets.each do |target|
+      next unless resource_targets.include?(target.name)
+      target.build_configurations.each do |config|
+        config.build_settings['MACOSX_DEPLOYMENT_TARGET'] = '12.0'
+      end
+    end
+  end
+end

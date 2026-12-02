@@ -1,0 +1,24 @@
+{
+  "name": "appstent-rn3-macos-fixture",
+  "private": true,
+  "version": "0.0.1",
+  "dependencies": {
+    "@appstent/react-native": "file:build/sdk.tgz",
+    "@react-native-async-storage/async-storage": "2.1.2",
+    "@react-native-vector-icons/material-icons": "12.4.0",
+    "@react-navigation/native": "7.5.2",
+    "buffer": "6.0.3",
+    "react": "19.1.4",
+    "react-native": "0.81.5",
+    "react-native-macos": "0.81.2",
+    "react-native-safe-area-context": "5.6.2",
+    "react-native-svg": "15.12.1",
+    "react-native-webview": "13.13.5"
+  },
+  "devDependencies": {
+    "@babel/core": "7.28.5",
+    "@react-native/babel-preset": "0.81.5",
+    "@react-native/metro-config": "0.81.5",
+    "metro": "0.83.8"
+  }
+}
