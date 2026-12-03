@@ -19,17 +19,34 @@ const descriptorSlots = new Set([
 ]);
 const capabilities = ['authoredSelection', 'documentInvalidation', 'fontFamilies', 'motionReplay'] as const;
 
-function annotatePaths(value: unknown, path = '$', preservePaths = true): unknown {
-    if (Array.isArray(value)) return value.map((entry, index) => annotatePaths(entry, `${path}[${index}]`, preservePaths));
+function prepareDocument(value: unknown, nativeViews: readonly string[] | undefined, path = '$', preservePaths = true): unknown {
+    if (Array.isArray(value)) return value.map((entry, index) => prepareDocument(entry, nativeViews, `${path}[${index}]`, preservePaths));
     if (!value || typeof value !== 'object') return value;
     const fields = Object.entries(value);
     const descriptor = fields.some(([name, entry]) =>
         (name === 'type' || name === 'ios:type' || name === 'android:type') && typeof entry === 'string');
     const result = Object.fromEntries(fields.map(([name, entry]) =>
         [name, descriptorSlots.has(name.replace(/^(ios|android):/, ''))
-            ? annotatePaths(entry, `${path}.${name}`, preservePaths) : entry]));
+            ? prepareDocument(entry, nativeViews, `${path}.${name}`, preservePaths) : entry]));
     if (descriptor && (!preservePaths || typeof result.__appstentPreviewPath !== 'string' || !result.__appstentPreviewPath)) {
         result.__appstentPreviewPath = path;
+    }
+    if (descriptor && nativeViews) {
+        const read = (key: string) => Object.prototype.hasOwnProperty.call(result, `ios:${key}`)
+            ? result[`ios:${key}`] : result[key];
+        const customView = read('customViewName') ?? read('customView');
+        if (read('type') === 'custom' && typeof customView === 'string' && nativeViews.includes(customView)) {
+            // Native screens have no intrinsic Yoga size. Give their authored wrapper a size on unspecified axes.
+            for (const axis of ['Width', 'Height'] as const) {
+                const dimension = axis.toLowerCase();
+                const fill = `fillMax${axis}`;
+                const modifier = read('fillModifier');
+                const authored = [dimension, `ideal${axis}`, `percent${axis}`, `min${axis}`, `max${axis}`, `fixed${axis}`, fill];
+                if (modifier !== fill && modifier !== 'fillMaxSize' && authored.every(key => read(key) === undefined)) {
+                    result[fill] = true;
+                }
+            }
+        }
     }
     return result;
 }
@@ -45,11 +62,14 @@ function prepareSnapshot(surfaceId: string, snapshot: PreviewSnapshot) {
         (snapshot.fontFamilies !== undefined && (snapshot.fontFamilies === null || typeof snapshot.fontFamilies !== 'object' ||
             Array.isArray(snapshot.fontFamilies) || Object.entries(snapshot.fontFamilies).some(([key, name]) =>
                 !key.trim() || typeof name !== 'string' || !name.trim()))) ||
+        (snapshot.nativeCustomViews !== undefined && (!Array.isArray(snapshot.nativeCustomViews) ||
+            snapshot.nativeCustomViews.some(name => typeof name !== 'string'))) ||
         (snapshot.allowedActions !== undefined && (!Array.isArray(snapshot.allowedActions) ||
             snapshot.allowedActions.some(name => typeof name !== 'string')))) return 'invalid_snapshot';
 
     try {
-        const content = ViewContent.fromDescriptor(annotatePaths(snapshot.document), snapshot.profile);
+        const nativeViews = snapshot.profile === 'ios' ? snapshot.nativeCustomViews : undefined;
+        const content = ViewContent.fromDescriptor(prepareDocument(snapshot.document, nativeViews), snapshot.profile);
         if (content.type) return content;
     } catch {
         // The host receives a stable code, without document contents in diagnostics.
@@ -72,11 +92,12 @@ function Presentation({ surfaceId, snapshot, host, content, controls }: {
     const reportedLayout = useRef(false);
     const requestCount = useRef(0);
     const resolveHostDocument = host?.resolveDocument;
+    const nativeViews = snapshot.profile === 'ios' ? snapshot.nativeCustomViews : undefined;
     const resolveDocument = useCallback<ContentDocumentResolver>(async (identifier, request) => {
         const document = await resolveHostDocument?.({ ...request, identifier, surfaceId, revision, requestId: ++requestCount.current });
         return request.signal.aborted || document == null ? null
-            : annotatePaths(document, `${request.origin ?? '$'} -> ${identifier}`, false);
-    }, [resolveHostDocument, surfaceId, revision]);
+            : prepareDocument(document, nativeViews, `${request.origin ?? '$'} -> ${identifier}`, false);
+    }, [resolveHostDocument, surfaceId, revision, nativeViews]);
 
     useLayoutEffect(() => {
         active.current = true;
@@ -145,18 +166,19 @@ function Presentation({ surfaceId, snapshot, host, content, controls }: {
 
 export function PreviewSurface({ surfaceId, snapshot, host, controls }: PreviewSurfaceProps) {
     const prepared = useMemo(() => snapshot ? prepareSnapshot(surfaceId, snapshot) : null, [surfaceId, snapshot]);
+    const onEvent = host?.onEvent;
     useLayoutEffect(() => {
-        host?.onEvent({ type: 'runtimeReady', surfaceId, bridgeVersion, sdkVersion, profiles: ['ios', 'android'], capabilities });
-    }, [host, surfaceId]);
+        onEvent?.({ type: 'runtimeReady', surfaceId, bridgeVersion, sdkVersion, profiles: ['ios', 'android'], capabilities });
+    }, [onEvent, surfaceId]);
 
     const revision = snapshot?.revision;
     const failure: PreviewFailure | undefined = typeof prepared === 'string' ? prepared : undefined;
     const accepted = prepared instanceof ViewContent;
     useLayoutEffect(() => {
         if (revision === undefined) return;
-        if (failure) host?.onEvent({ type: 'failure', code: failure, surfaceId, revision });
-        else if (accepted) host?.onEvent({ type: 'revisionAccepted', surfaceId, revision });
-    }, [host, surfaceId, revision, failure, accepted]);
+        if (failure) onEvent?.({ type: 'failure', code: failure, surfaceId, revision });
+        else if (accepted) onEvent?.({ type: 'revisionAccepted', surfaceId, revision });
+    }, [onEvent, surfaceId, revision, failure, accepted]);
 
     if (!accepted || !snapshot) return null;
     return <Presentation key={JSON.stringify([surfaceId, revision])} {...{ surfaceId, snapshot, host, controls }} content={prepared} />;

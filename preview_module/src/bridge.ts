@@ -21,6 +21,7 @@ export interface PreviewSnapshot {
     readonly designTokens?: AppstentViewProps['designTokens'];
     readonly values?: Readonly<Record<string, string>>;
     readonly visibility?: Readonly<Record<string, boolean>>;
+    readonly nativeCustomViews?: readonly string[];
     readonly allowedActions?: readonly string[];
     readonly interactionMode?: 'sample' | 'livePreview';
     /** Names already registered with the platform font runtime by the host. */

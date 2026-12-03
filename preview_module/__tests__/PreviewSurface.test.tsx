@@ -88,6 +88,29 @@ test('uses the selected profile and rejects unknown profiles', () => {
     });
 });
 
+test('fills unspecified native slot dimensions while preserving authored sizes and regular custom views', () => {
+    const host: PreviewHost = {
+        onEvent: jest.fn(),
+        renderCustomView: (name, { viewContent }) => <Text>{String(viewContent.get('id') ?? name)}</Text>,
+    };
+    const content = { type: 'vStack', views: [
+        { type: 'custom', id: 'settings', customViewName: 'settings', fillModifier: 'fillMaxHeight' },
+        { type: 'custom', id: 'scanner', customViewName: 'scanner', width: 48, 'ios:width': 64, 'ios:fillMaxHeight': false },
+        { type: 'custom', id: 'badge', customViewName: 'badge' },
+    ] };
+    act(() => { renderer = create(<PreviewSurface surfaceId="a" host={host} snapshot={{
+        ...snapshot, document: content, nativeCustomViews: ['settings', 'scanner'],
+    }} />); });
+    const slot = (id: string) => label(id)?.parent?.props.viewContent as ViewContent;
+    expect(slot('settings').get('fillMaxWidth')).toBe(true);
+    expect(slot('settings').get('fillModifier')).toBe('fillMaxHeight');
+    expect(slot('scanner').get('width')).toBe(64);
+    expect(slot('scanner').get('fillMaxWidth')).toBeUndefined();
+    expect(slot('scanner').get('fillMaxHeight')).toBe(false);
+    expect(slot('badge').get('fillMaxWidth')).toBeUndefined();
+    expect(content.views[0]).not.toHaveProperty('fillMaxWidth');
+});
+
 test('applies Android overrides to the same authored JSON on an iOS runtime', () => {
     const host = { onEvent: jest.fn() };
     act(() => { renderer = create(<PreviewSurface surfaceId="a" host={host}

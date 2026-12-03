@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { NativeEventEmitter, NativeModules } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { NativeEventEmitter, NativeModules, requireNativeComponent, type ViewProps } from 'react-native';
 import { PreviewSurface } from './PreviewSurface';
 import type { PreviewControls, PreviewEvent, PreviewHost, PreviewSnapshot } from './bridge';
 
@@ -19,7 +19,14 @@ interface NativeBridge {
     cancelDocument(surfaceId: string, revision: string, requestId: number): void;
 }
 
-export function NativePreviewRoot({ surfaceId, systemImageScheme }: { surfaceId: string; systemImageScheme?: string }) {
+type NativeContentProps = ViewProps & { preview: { surfaceId: string; revision: string; name: string } };
+let NativeContent: ReturnType<typeof requireNativeComponent<NativeContentProps>> | undefined;
+
+export function NativePreviewRoot({ surfaceId, systemImageScheme, iosHostResources }: {
+    surfaceId: string;
+    systemImageScheme?: string;
+    iosHostResources?: boolean;
+}) {
     const bridge = NativeModules.AppstentPreviewBridge as NativeBridge | undefined;
     const [state, setState] = useState<SnapshotMessage>();
 
@@ -37,10 +44,30 @@ export function NativePreviewRoot({ surfaceId, systemImageScheme }: { surfaceId:
         return () => { active = false; subscription.remove(); };
     }, [bridge, surfaceId]);
 
+    const current = state?.surfaceId === surfaceId ? state : undefined;
+    const json = current?.json;
+    const snapshot = useMemo(() => json == null ? null : JSON.parse(json) as PreviewSnapshot, [json]);
+    const revision = snapshot?.revision;
+    const customViews = snapshot?.nativeCustomViews;
+
+    const onEvent = useCallback((event: PreviewEvent) => bridge?.emitEvent(event), [bridge]);
     const host = useMemo<PreviewHost | undefined>(() => bridge && ({
-        onEvent: event => bridge.emitEvent(event),
-        resolveImage: systemImageScheme
-            ? (name, kind) => kind === 'system' ? { uri: `${systemImageScheme}://symbol/${encodeURIComponent(name)}` } : undefined
+        onEvent,
+        resolveImage: iosHostResources
+            ? (name, kind) => ({ uri: `appstent-preview-image://${kind}/?name=${encodeURIComponent(name)}` })
+            : systemImageScheme
+                ? (name, kind) => kind === 'system' ? { uri: `${systemImageScheme}://symbol/${encodeURIComponent(name)}` } : undefined
+                : undefined,
+        renderCustomView: iosHostResources && revision && customViews
+            ? (name, { isEnabled, style, viewContent }) => {
+                if (!customViews.includes(name)) return null;
+                NativeContent ??= requireNativeComponent<NativeContentProps>('APPreviewNativeContent');
+                const width = style.number(viewContent.get('width'));
+                const height = style.number(viewContent.get('height'));
+                return <NativeContent preview={{ surfaceId, revision, name }}
+                    style={{ width: width ?? '100%', height: height ?? '100%' }}
+                    pointerEvents={isEnabled ? 'auto' : 'none'} />;
+            }
             : undefined,
         async resolveDocument({ surfaceId: id, revision, requestId, identifier, kind, signal }) {
             if (signal.aborted) return null;
@@ -53,11 +80,7 @@ export function NativePreviewRoot({ surfaceId, systemImageScheme }: { surfaceId:
                 signal.removeEventListener('abort', cancel);
             }
         },
-    }), [bridge, systemImageScheme]);
-
-    const current = state?.surfaceId === surfaceId ? state : undefined;
-    const json = current?.json;
-    const snapshot = useMemo(() => json == null ? null : JSON.parse(json) as PreviewSnapshot, [json]);
+    }), [bridge, onEvent, systemImageScheme, iosHostResources, surfaceId, revision, customViews]);
 
     return <PreviewSurface key={surfaceId} surfaceId={surfaceId}
         snapshot={snapshot} controls={current?.controls} host={host} />;

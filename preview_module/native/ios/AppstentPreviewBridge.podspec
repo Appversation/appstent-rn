@@ -9,4 +9,5 @@ Pod::Spec.new do |spec|
   spec.platform = :ios, '15.1'
   spec.source_files = '*.{h,m}'
   spec.dependency 'React-Core'
+  spec.dependency 'React-RCTImage'
 end

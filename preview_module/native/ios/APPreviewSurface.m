@@ -1,10 +1,13 @@
 #import "APPreviewSurface.h"
 #import <React/RCTEventEmitter.h>
+#import <React/RCTView.h>
+#import <React/RCTViewManager.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreImage/CoreImage.h>
 
 @interface APPreviewSurface ()
 - (NSDictionary *)message;
+- (BOOL)acceptsControlForRevision:(NSString *)revision;
 - (void)receive:(NSDictionary *)event;
 - (void)resolve:(NSDictionary *)request promise:(RCTPromiseResolveBlock)promise;
 - (void)cancel:(NSNumber *)requestID revision:(NSString *)revision;
@@ -448,6 +451,7 @@ static NSString *Encode(NSDictionary *document) {
 - (void)close {
   if ([Surfaces objectForKey:_surfaceID] != self) return;
   [Surfaces removeObjectForKey:_surfaceID];
+  self.customViewProvider = nil;
   [self cancelRequests];
   [self stopFrame];
   _laidOut = NO;
@@ -455,4 +459,77 @@ static NSString *Encode(NSDictionary *document) {
   [_players removeAllObjects];
   _mediaGeneration++;
 }
+@end
+
+
+@interface APPreviewNativeContent : RCTView
+@property (nonatomic, copy) NSDictionary *preview;
+@end
+
+@implementation APPreviewNativeContent {
+  UIViewController *_host;
+}
+
+- (void)setPreview:(NSDictionary *)preview {
+  if ([_preview isEqualToDictionary:preview]) return;
+  _preview = [preview copy];
+  [self detachContent];
+  [self attachContent];
+}
+
+- (void)didMoveToWindow {
+  [super didMoveToWindow];
+  if (self.window) [self attachContent];
+  else [self detachContent];
+}
+
+- (void)didMoveToSuperview {
+  [super didMoveToSuperview];
+  if (self.window) [self attachContent];
+  else [self detachContent];
+}
+
+- (void)attachContent {
+  if (!self.window) return;
+  NSString *surfaceID = _preview[@"surfaceId"];
+  NSString *revision = _preview[@"revision"];
+  NSString *name = _preview[@"name"];
+  if (![surfaceID isKindOfClass:NSString.class] || ![revision isKindOfClass:NSString.class] ||
+      ![name isKindOfClass:NSString.class]) return;
+
+  APPreviewSurface *surface = [Surfaces objectForKey:surfaceID];
+  if (!surface || ![self isDescendantOfView:surface] || ![surface acceptsControlForRevision:revision]) {
+    [self detachContent];
+    return;
+  }
+  // A React Native screen can insert a controller between this slot and the Preview surface.
+  UIViewController *parent = [self reactViewController];
+  if (_host && _host.parentViewController == parent) return;
+  [self detachContent];
+  APPreviewCustomViewProvider provider = surface.customViewProvider;
+  if (!parent || ![self isDescendantOfView:parent.viewIfLoaded] || !provider) return;
+  _host = provider(name);
+  if (!_host) return;
+  [parent addChildViewController:_host];
+  _host.view.frame = self.bounds;
+  _host.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [self addSubview:_host.view];
+  [_host didMoveToParentViewController:parent];
+}
+
+- (void)detachContent {
+  [_host willMoveToParentViewController:nil];
+  [_host.view removeFromSuperview];
+  [_host removeFromParentViewController];
+  _host = nil;
+}
+@end
+
+@interface APPreviewNativeContentManager : RCTViewManager
+@end
+
+@implementation APPreviewNativeContentManager
+RCT_EXPORT_MODULE(APPreviewNativeContent)
+RCT_EXPORT_VIEW_PROPERTY(preview, NSDictionary)
+- (UIView *)view { return [APPreviewNativeContent new]; }
 @end
