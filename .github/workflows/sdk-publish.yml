@@ -57,7 +57,7 @@ jobs:
           tar -xOzf "$archive" package/package.json | jq -e --arg version "$version" \
             '.name == "@appstent/react-native" and .version == $version and (.private == null or .private == false)'
           integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
-          npm publish "$archive" --access public --tag next --ignore-scripts
+          npm publish "./$archive" --access public --tag next --ignore-scripts
           # npm may acknowledge the upload before its publish-time scan makes it available.
           for attempt in {1..61}; do
             if npm view '@appstent/react-native@next' version dist.integrity --json --prefer-online --fetch-retries=0 2>/dev/null | jq -e \

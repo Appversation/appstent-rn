@@ -194,6 +194,10 @@ RCT_EXPORT_VIEW_PROPERTY(end, CGPoint)
       url = [NSBundle.mainBundle URLForResource:name withExtension:extension];
       if (url) break;
     }
+    if (!url && [name isEqualToString:@"appstent-rn7-snapshot-probe"] &&
+        (!uri.pathExtension.length || [uri.pathExtension isEqualToString:@"mp4"])) {
+      url = [[NSBundle bundleForClass:self.class] URLForResource:name withExtension:@"mp4"];
+    }
   } else if (![@[@"https", @"http"] containsObject:url.scheme ?: @""]) {
     url = nil;
   }

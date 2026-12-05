@@ -7,6 +7,7 @@ trap 'rm -r "$media"' EXIT
 xcrun swift "$shell/native/fixture/ios/MakeMedia.swift" "$media"
 mkdir -p build/media
 cp "$media"/*.mp4 build/media/
+cp "$media/left_r1.mp4" build/media/appstent-rn7-snapshot-probe.mp4
 icons=node_modules/@react-native-vector-icons/material-icons
 cp "$icons/fonts/MaterialIcons.ttf" "$icons/glyphmaps/MaterialIcons.json" build/media/
 

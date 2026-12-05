@@ -64,6 +64,7 @@ function prepareSnapshot(surfaceId: string, snapshot: PreviewSnapshot) {
     }
     if (typeof surfaceId !== 'string' || !surfaceId.trim() || typeof snapshot.revision !== 'string' ||
         !snapshot.revision.trim() || (snapshot.viewport && !usableSize(snapshot.viewport.width, snapshot.viewport.height)) ||
+        (snapshot.centerDocument !== undefined && typeof snapshot.centerDocument !== 'boolean') ||
         (snapshot.interactionMode !== undefined && snapshot.interactionMode !== 'sample' && snapshot.interactionMode !== 'livePreview') ||
         (snapshot.fontFamilies !== undefined && (snapshot.fontFamilies === null || typeof snapshot.fontFamilies !== 'object' ||
             Array.isArray(snapshot.fontFamilies) || Object.entries(snapshot.fontFamilies).some(([key, name]) =>
@@ -140,7 +141,9 @@ function Presentation({ surfaceId, snapshot, host, content, controls }: {
 
     return (
         <View style={viewport ?? { flex: 1 }} onLayout={onLayout} collapsable={false}>
-            <SafeAreaProvider style={{ flex: 1 }}>
+            <SafeAreaProvider style={snapshot.centerDocument
+                ? { flex: 1, justifyContent: 'center', alignItems: 'center' }
+                : { flex: 1 }}>
                 <AppstentView
                     viewContent={content}
                     resolveDocument={resolveDocument}

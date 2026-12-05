@@ -226,6 +226,20 @@ RCT_EXPORT_METHOD(cancelDocument:(NSString *)surfaceID revision:(NSString *)revi
   resolve(reply[@"json"]);
 }
 
+- (void)captureAuthorSurface:(NSDictionary *)request completion:(void (^)(NSBitmapImageRep *))completion
+{
+  __block BOOL completed = NO;
+  void (^finish)(NSBitmapImageRep *) = ^(NSBitmapImageRep *bitmap) {
+    if (completed) return;
+    completed = YES;
+    completion(bitmap);
+  };
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+    finish(nil);
+  });
+  [self captureCompositeOnSurface:request[@"surfaceId"] revision:request[@"revision"] completion:finish];
+}
+
 - (void)closeAuthorSurface:(NSString *)surfaceID
 {
   [_transport retire:surfaceID];

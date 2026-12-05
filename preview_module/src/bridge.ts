@@ -27,6 +27,8 @@ export interface PreviewSnapshot {
     /** Names already registered with the platform font runtime by the host. */
     readonly fontFamilies?: Readonly<Record<string, string>>;
     readonly viewport?: Readonly<{ width: number; height: number }>;
+    /** Match the centered logical viewport used by Author's desktop renderers. */
+    readonly centerDocument?: boolean;
 }
 
 /** Revision-local presentation changes. Native adapters send cumulative state. */

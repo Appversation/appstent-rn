@@ -4,6 +4,7 @@ path = File.expand_path('../RN3Fixture.xcodeproj', __dir__)
 framework = ENV['APPSTENT_RN_HOST_FRAMEWORK'] == '1'
 sources = %w[FixtureRuntime.m FixtureMedia.m FixturePager.m]
 resources = ['main.jsbundle'] + %w[MaterialIcons.ttf MaterialIcons.json].map { |name| "build/media/#{name}" }
+resources << 'build/media/appstent-rn7-snapshot-probe.mp4' if framework
 unless framework
   sources << 'FixtureApp.swift'
   resources += ['documents.json'] + %w[left_r1.mp4 right_r1.mp4 left_r2.mp4].map { |name| "build/media/#{name}" }

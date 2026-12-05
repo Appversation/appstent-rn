@@ -2,6 +2,7 @@ import { ViewContent } from '@appstent/react-native';
 import React from 'react';
 import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PreviewSurface } from '../src/PreviewSurface';
 import { sdkVersion, type PreviewControls, type PreviewHost, type PreviewSnapshot } from '../src/bridge';
 import document from './fixtures/surface.json';
@@ -86,6 +87,20 @@ test('uses the selected profile and rejects unknown profiles', () => {
     expect(host.onEvent).toHaveBeenLastCalledWith({
         type: 'failure', code: 'unsupported_profile', surfaceId: 'a', revision: 'r2',
     });
+});
+
+test('centers the logical document viewport only when requested by the host', () => {
+    act(() => {
+        renderer = create(<>
+            <PreviewSurface surfaceId="author" snapshot={{ ...snapshot, centerDocument: true }} />
+            <PreviewSurface surfaceId="mobile" snapshot={snapshot} />
+        </>);
+    });
+    const styles = renderer.root.findAllByType(SafeAreaProvider).map(node => StyleSheet.flatten(node.props.style));
+    expect(styles).toEqual([
+        { flex: 1, justifyContent: 'center', alignItems: 'center' },
+        { flex: 1 },
+    ]);
 });
 
 test.each(['ios', 'android'] as const)('fills unspecified native slot dimensions for %s while preserving authored sizes', profile => {
