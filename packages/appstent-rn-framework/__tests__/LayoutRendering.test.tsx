@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { AppstentView, type ViewDescriptor } from '../src';
 // Unmodified fixtures from AppstentAuthor/Audits/fixtures.
@@ -83,6 +83,58 @@ test('places the independent Z-stack layers at the trailing and bottom edges of 
         expect.objectContaining({ position: 'absolute', start: 190, top: 88 }),
     ]);
     expect(root.findAllByType(Text).map(text => text.props.children)).toEqual(['Background', 'Badge']);
+});
+
+test('proposes the available viewport to a scrolling Z-stack layer', () => {
+    const root = render({
+        type: 'zStack', backgroundColor: '#F7F9FC', views: [
+            { type: 'gradientView' },
+            { type: 'vStack', scrollable: true, views: [{ type: 'text', text: 'Sign in' }] },
+        ],
+    });
+    expect(stylesOf(root)).toContainEqual(expect.objectContaining({
+        backgroundColor: '#F7F9FC', width: '100%', height: '100%',
+    }));
+    expect(stylesOf(root)).toContainEqual(expect.objectContaining({
+        position: 'absolute', start: 0, end: 0, top: 0, bottom: 0,
+    }));
+});
+
+test('preserves nested content size along the scroll direction', () => {
+    const root = render({
+        type: 'vStack', scrollable: true, views: [{
+            type: 'vStack', backgroundColor: '#F7F9FC', views: [
+                { type: 'text', text: 'Welcome to Appstent', backgroundColor: '#EEEEEE', font: 'title' },
+            ],
+        }],
+    });
+    expect(stylesOf(root)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: '#F7F9FC', flexShrink: 0 }),
+        expect.objectContaining({ backgroundColor: '#EEEEEE', flexShrink: 0 }),
+    ]));
+});
+
+test.each(['android', 'ios'] as const)('keeps shadowed cards intrinsic inside a scroll on %s', platform => {
+    const originalPlatform = Platform.OS;
+    try {
+        Platform.OS = platform;
+        const root = render({
+            type: 'vStack', scrollable: true, views: [{
+                type: 'vStack', backgroundColor: '#FFFFFF', cornerRadius: 16, padding: 16,
+                shadow: { radius: 8 }, views: [{ type: 'text', text: 'How to use this demo account' }],
+            }, {
+                type: 'vStack', backgroundColor: '#EEEEEE', height: 160,
+                shadow: { radius: 8 }, views: [{ type: 'text', text: 'Fixed card' }],
+            }],
+        });
+        const cardStyles = stylesOf(root);
+        expect(cardStyles.find(style => style.backgroundColor === '#FFFFFF')).toEqual(
+            expect.objectContaining({ padding: 16, borderRadius: 16, flexShrink: 1 }));
+        expect(cardStyles.find(style => style.backgroundColor === '#FFFFFF')?.flexGrow).toBeUndefined();
+        expect(cardStyles.find(style => style.backgroundColor === '#EEEEEE')?.flexGrow).toBe(1);
+    } finally {
+        Platform.OS = originalPlatform;
+    }
 });
 
 test.each([

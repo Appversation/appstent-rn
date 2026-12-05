@@ -168,10 +168,11 @@ export function StyledContent({
         left: (measuredCircle.diameter - measuredCircle.width) / 2,
         top: (measuredCircle.diameter - measuredCircle.height) / 2,
     };
+    const decorationLayout = frameHeight == null ? styles.intrinsicSurface : styles.surface;
     const painted = (
         <>
-            <View style={circleClip ?? styles.surface}>
-                <View style={[styles.surface, alignment, { padding }, clippedContent ?? paint]}>
+            <View style={circleClip ?? decorationLayout}>
+                <View style={[decorationLayout, alignment, { padding }, clippedContent ?? paint]}>
                     {layout}
                 </View>
             </View>
@@ -192,8 +193,8 @@ export function StyledContent({
             } : undefined}
         >
             {semanticElement}
-            <View style={[styles.surface, { transform }, shadowStyle]}>
-                {filter ? <View style={[styles.surface, { filter }]}>{painted}</View> : painted}
+            <View style={[decorationLayout, { transform }, shadowStyle]}>
+                {filter ? <View style={[decorationLayout, { filter }]}>{painted}</View> : painted}
             </View>
             {isDescriptor(overlay) && (
                 <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, alignment]}>
@@ -210,5 +211,6 @@ export function StyledContent({
 const styles = StyleSheet.create({
     selection: { borderColor: '#3478F6', borderWidth: 2 },
     surface: { flexGrow: 1, flexShrink: 1 },
+    intrinsicSurface: { flexShrink: 1 },
     navigator: { alignSelf: 'stretch', flexGrow: 1, flexShrink: 1 },
 });

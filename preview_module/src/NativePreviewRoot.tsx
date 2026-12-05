@@ -20,12 +20,17 @@ interface NativeBridge {
 }
 
 type NativeContentProps = ViewProps & { preview: { surfaceId: string; revision: string; name: string } };
-let NativeContent: ReturnType<typeof requireNativeComponent<NativeContentProps>> | undefined;
+let IOSNativeContent: ReturnType<typeof requireNativeComponent<NativeContentProps>> | undefined;
+let AndroidNativeContent: ReturnType<typeof requireNativeComponent<NativeContentProps>> | undefined;
 
-export function NativePreviewRoot({ surfaceId, systemImageScheme, iosHostResources }: {
+export function NativePreviewRoot({
+    surfaceId, systemImageScheme, iosHostResources, androidHostResources, androidImages,
+}: {
     surfaceId: string;
     systemImageScheme?: string;
     iosHostResources?: boolean;
+    androidHostResources?: boolean;
+    androidImages?: { authority: string; symbols: string[] };
 }) {
     const bridge = NativeModules.AppstentPreviewBridge as NativeBridge | undefined;
     const [state, setState] = useState<SnapshotMessage>();
@@ -55,13 +60,19 @@ export function NativePreviewRoot({ surfaceId, systemImageScheme, iosHostResourc
         onEvent,
         resolveImage: iosHostResources
             ? (name, kind) => ({ uri: `appstent-preview-image://${kind}/?name=${encodeURIComponent(name)}` })
+            : androidImages
+                ? (name, kind) => kind === 'local' || androidImages.symbols.includes(name)
+                    ? { uri: `content://${androidImages.authority}/${kind}/${encodeURIComponent(name)}` }
+                    : undefined
             : systemImageScheme
                 ? (name, kind) => kind === 'system' ? { uri: `${systemImageScheme}://symbol/${encodeURIComponent(name)}` } : undefined
                 : undefined,
-        renderCustomView: iosHostResources && revision && customViews
+        renderCustomView: (iosHostResources || androidHostResources) && revision && customViews
             ? (name, { isEnabled, style, viewContent }) => {
                 if (!customViews.includes(name)) return null;
-                NativeContent ??= requireNativeComponent<NativeContentProps>('APPreviewNativeContent');
+                const NativeContent = androidHostResources
+                    ? (AndroidNativeContent ??= requireNativeComponent<NativeContentProps>('AppstentAndroidPreviewSlot'))
+                    : (IOSNativeContent ??= requireNativeComponent<NativeContentProps>('APPreviewNativeContent'));
                 const width = style.number(viewContent.get('width'));
                 const height = style.number(viewContent.get('height'));
                 return <NativeContent preview={{ surfaceId, revision, name }}
@@ -80,7 +91,7 @@ export function NativePreviewRoot({ surfaceId, systemImageScheme, iosHostResourc
                 signal.removeEventListener('abort', cancel);
             }
         },
-    }), [bridge, onEvent, systemImageScheme, iosHostResources, surfaceId, revision, customViews]);
+    }), [bridge, onEvent, systemImageScheme, iosHostResources, androidHostResources, androidImages, surfaceId, revision, customViews]);
 
     return <PreviewSurface key={surfaceId} surfaceId={surfaceId}
         snapshot={snapshot} controls={current?.controls} host={host} />;

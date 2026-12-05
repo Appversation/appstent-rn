@@ -88,18 +88,19 @@ test('uses the selected profile and rejects unknown profiles', () => {
     });
 });
 
-test('fills unspecified native slot dimensions while preserving authored sizes and regular custom views', () => {
+test.each(['ios', 'android'] as const)('fills unspecified native slot dimensions for %s while preserving authored sizes', profile => {
     const host: PreviewHost = {
         onEvent: jest.fn(),
         renderCustomView: (name, { viewContent }) => <Text>{String(viewContent.get('id') ?? name)}</Text>,
     };
     const content = { type: 'vStack', views: [
         { type: 'custom', id: 'settings', customViewName: 'settings', fillModifier: 'fillMaxHeight' },
-        { type: 'custom', id: 'scanner', customViewName: 'scanner', width: 48, 'ios:width': 64, 'ios:fillMaxHeight': false },
+        { type: 'custom', id: 'scanner', customViewName: 'badge', width: 48,
+            [`${profile}:customView`]: 'scanner', [`${profile}:width`]: 64, [`${profile}:fillMaxHeight`]: false },
         { type: 'custom', id: 'badge', customViewName: 'badge' },
     ] };
     act(() => { renderer = create(<PreviewSurface surfaceId="a" host={host} snapshot={{
-        ...snapshot, document: content, nativeCustomViews: ['settings', 'scanner'],
+        ...snapshot, profile, document: content, nativeCustomViews: ['settings', 'scanner'],
     }} />); });
     const slot = (id: string) => label(id)?.parent?.props.viewContent as ViewContent;
     expect(slot('settings').get('fillMaxWidth')).toBe(true);
@@ -109,6 +110,22 @@ test('fills unspecified native slot dimensions while preserving authored sizes a
     expect(slot('scanner').get('fillMaxHeight')).toBe(false);
     expect(slot('badge').get('fillMaxWidth')).toBeUndefined();
     expect(content.views[0]).not.toHaveProperty('fillMaxWidth');
+});
+
+test('applies the host auth visibility value to both authored rule spellings', () => {
+    const host = { onEvent: jest.fn() };
+    const document = { type: 'vStack', views: [
+        { type: 'text', text: 'Sign in', visibility: [{ ruleName: 'user_state', ruleValue: 'logged_out' }] },
+        { type: 'text', text: 'Your documents', visibility: [{ ruleName: 'userState', ruleValue: 'loggedIn' }] },
+    ] };
+    const mount = (revision: string, user_state: string) => <PreviewSurface surfaceId="a" host={host}
+        snapshot={{ ...snapshot, profile: 'android', revision, document, values: { user_state } }} />;
+    act(() => { renderer = create(mount('signed-out', 'logged_out')); });
+    expect(label('Sign in')).toBeDefined();
+    expect(label('Your documents')).toBeUndefined();
+    act(() => renderer.update(mount('signed-in', 'logged_in')));
+    expect(label('Sign in')).toBeUndefined();
+    expect(label('Your documents')).toBeDefined();
 });
 
 test('applies Android overrides to the same authored JSON on an iOS runtime', () => {
@@ -121,7 +138,7 @@ test('applies Android overrides to the same authored JSON on an iOS runtime', ()
     expect(title?.parent?.props.viewContent.get('width')).toBe(80);
     expect(host.onEvent).toHaveBeenCalledWith({
         type: 'runtimeReady', surfaceId: 'a', bridgeVersion: 1, sdkVersion, profiles: ['ios', 'android'],
-        capabilities: ['authoredSelection', 'documentInvalidation', 'fontFamilies', 'motionReplay'],
+        capabilities: ['authoredSelection', 'documentInvalidation', 'fontFamilies', 'motionReplay', 'nativeCustomViews'],
     });
 });
 

@@ -5,7 +5,7 @@ module=$(cd "$(dirname "$0")/../.." && pwd)
 repo=$(dirname "$module")
 template="$repo/packages/appstent-rn-framework"
 if [[ $# == 1 ]]; then
-  set -- "$repo/dist/sdk/appstent-react-native-0.0.5.tgz" "$1"
+  set -- "$repo/dist/sdk/appstent-react-native-0.0.6.tgz" "$1"
 elif [[ $# != 2 ]]; then
   echo "Usage: $0 [sdk-tarball] new-fixture-directory" >&2
   exit 2

@@ -44,10 +44,13 @@ export function contentFrame(
     const stackAxis = type === 'hStack' ? 'width' : type === 'vStack' ? 'height' : undefined;
     const arranged = stackAxis && arrangements.has(content.get<string>('arrangement') ?? '');
     const scrollable = content.get('scrollable') === true;
-    const children = stackAxis && !scrollable ? content.getArray<unknown>('views').filter(isDescriptor) : [];
+    const children = (stackAxis && !scrollable) || type === 'zStack'
+        ? content.getArray<unknown>('views').filter(isDescriptor) : [];
     const viewport = usesViewport(type, scrollable);
     const fill = content.get('fillModifier');
-    const frame: ViewStyle = { flexShrink: 1 };
+    const unboundedMainAxis = (proposal.mainAxis === 'width' && proposal.unboundedWidth) ||
+        (proposal.mainAxis === 'height' && proposal.unboundedHeight);
+    const frame: ViewStyle = { flexShrink: unboundedMainAxis ? 0 : 1 };
     for (const axis of ['width', 'height'] as const) {
         const width = axis === 'width';
         const suffix = width ? 'Width' : 'Height';
@@ -60,8 +63,8 @@ export function contentFrame(
         const childUsesAvailable = children.some(child => {
             const read = (key: string) => content.getFromDescriptor(child, key);
             const childFill = read('fillModifier');
-            if (childFill === 'fillMaxSize' || childFill === 'fillMax' + suffix ||
-                read('fillMax' + suffix) === true) return true;
+            if (stackAxis && (childFill === 'fillMaxSize' || childFill === 'fillMax' + suffix ||
+                read('fillMax' + suffix) === true)) return true;
             const childType = read('type');
             return read('fixed' + suffix) !== true &&
                 (usesViewport(childType, read('scrollable') === true) ||

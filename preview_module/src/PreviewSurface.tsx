@@ -1,4 +1,4 @@
-import { AppstentView, ViewContent, type ContentDocumentResolver } from '@appstent/react-native';
+import { AppstentView, ViewContent, type ContentDocumentResolver, type DocumentProfile } from '@appstent/react-native';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -17,32 +17,38 @@ const descriptorSlots = new Set([
     'views', 'toolbarViews', 'triggerView', 'overlayView', 'label', 'content',
     'sections', 'tabs', 'tabContent', 'icon', 'includedContent',
 ]);
-const capabilities = ['authoredSelection', 'documentInvalidation', 'fontFamilies', 'motionReplay'] as const;
+const capabilities = ['authoredSelection', 'documentInvalidation', 'fontFamilies', 'motionReplay', 'nativeCustomViews'] as const;
 
-function prepareDocument(value: unknown, nativeViews: readonly string[] | undefined, path = '$', preservePaths = true): unknown {
-    if (Array.isArray(value)) return value.map((entry, index) => prepareDocument(entry, nativeViews, `${path}[${index}]`, preservePaths));
+function prepareDocument(value: unknown, profile: DocumentProfile, nativeViews: readonly string[] | undefined, path = '$', preservePaths = true): unknown {
+    if (Array.isArray(value)) return value.map((entry, index) => prepareDocument(entry, profile, nativeViews, `${path}[${index}]`, preservePaths));
     if (!value || typeof value !== 'object') return value;
     const fields = Object.entries(value);
     const descriptor = fields.some(([name, entry]) =>
         (name === 'type' || name === 'ios:type' || name === 'android:type') && typeof entry === 'string');
     const result = Object.fromEntries(fields.map(([name, entry]) =>
         [name, descriptorSlots.has(name.replace(/^(ios|android):/, ''))
-            ? prepareDocument(entry, nativeViews, `${path}.${name}`, preservePaths) : entry]));
+            ? prepareDocument(entry, profile, nativeViews, `${path}.${name}`, preservePaths) : entry]));
     if (descriptor && (!preservePaths || typeof result.__appstentPreviewPath !== 'string' || !result.__appstentPreviewPath)) {
         result.__appstentPreviewPath = path;
     }
     if (descriptor && nativeViews) {
-        const read = (key: string) => Object.prototype.hasOwnProperty.call(result, `ios:${key}`)
-            ? result[`ios:${key}`] : result[key];
-        const customView = read('customViewName') ?? read('customView');
+        const read = (key: string, alias = key) => {
+            const authored = [`${profile}:${key}`, `${profile}:${alias}`, key, alias]
+                .find(candidate => Object.prototype.hasOwnProperty.call(result, candidate));
+            return authored === undefined ? undefined : result[authored];
+        };
+        const customView = read('customViewName', 'customView');
         if (read('type') === 'custom' && typeof customView === 'string' && nativeViews.includes(customView)) {
             // Native screens have no intrinsic Yoga size. Give their authored wrapper a size on unspecified axes.
             for (const axis of ['Width', 'Height'] as const) {
                 const dimension = axis.toLowerCase();
                 const fill = `fillMax${axis}`;
                 const modifier = read('fillModifier');
-                const authored = [dimension, `ideal${axis}`, `percent${axis}`, `min${axis}`, `max${axis}`, `fixed${axis}`, fill];
-                if (modifier !== fill && modifier !== 'fillMaxSize' && authored.every(key => read(key) === undefined)) {
+                const authored = [
+                    read(dimension), read(`ideal${axis}`), read(`percent${axis}`, `percent_${dimension}`),
+                    read(`min${axis}`, `min_${dimension}`), read(`max${axis}`, `max_${dimension}`), read(`fixed${axis}`), read(fill),
+                ];
+                if (modifier !== fill && modifier !== 'fillMaxSize' && authored.every(value => value === undefined)) {
                     result[fill] = true;
                 }
             }
@@ -68,8 +74,9 @@ function prepareSnapshot(surfaceId: string, snapshot: PreviewSnapshot) {
             snapshot.allowedActions.some(name => typeof name !== 'string')))) return 'invalid_snapshot';
 
     try {
-        const nativeViews = snapshot.profile === 'ios' ? snapshot.nativeCustomViews : undefined;
-        const content = ViewContent.fromDescriptor(prepareDocument(snapshot.document, nativeViews), snapshot.profile);
+        const content = ViewContent.fromDescriptor(
+            prepareDocument(snapshot.document, snapshot.profile, snapshot.nativeCustomViews), snapshot.profile,
+        );
         if (content.type) return content;
     } catch {
         // The host receives a stable code, without document contents in diagnostics.
@@ -92,12 +99,12 @@ function Presentation({ surfaceId, snapshot, host, content, controls }: {
     const reportedLayout = useRef(false);
     const requestCount = useRef(0);
     const resolveHostDocument = host?.resolveDocument;
-    const nativeViews = snapshot.profile === 'ios' ? snapshot.nativeCustomViews : undefined;
+    const { profile, nativeCustomViews } = snapshot;
     const resolveDocument = useCallback<ContentDocumentResolver>(async (identifier, request) => {
         const document = await resolveHostDocument?.({ ...request, identifier, surfaceId, revision, requestId: ++requestCount.current });
         return request.signal.aborted || document == null ? null
-            : prepareDocument(document, nativeViews, `${request.origin ?? '$'} -> ${identifier}`, false);
-    }, [resolveHostDocument, surfaceId, revision, nativeViews]);
+            : prepareDocument(document, profile, nativeCustomViews, `${request.origin ?? '$'} -> ${identifier}`, false);
+    }, [resolveHostDocument, surfaceId, revision, profile, nativeCustomViews]);
 
     useLayoutEffect(() => {
         active.current = true;
@@ -152,7 +159,16 @@ function Presentation({ surfaceId, snapshot, host, content, controls }: {
                             ? visibility[name] : undefined,
                     }}
                     resolveImageSource={host?.resolveImage}
-                    customViewProvider={{ customViewFromName: host?.renderCustomView ?? (() => null) }}
+                    customViewProvider={{
+                        customViewFromName: host?.renderCustomView ?? (() => null),
+                        visibilityFromRule: (name, value) => {
+                            const userState = values?.user_state;
+                            if (!userState || (name !== 'user_state' && name !== 'userState')) return true;
+                            if (value === 'loggedIn') return userState === 'logged_in';
+                            if (value === 'loggedOut') return userState === 'logged_out';
+                            return userState === value;
+                        },
+                    }}
                     onAction={(name, data) => {
                         if (active.current && allowedActions?.includes(name)) {
                             host?.onEvent({ type: 'action', surfaceId, revision, name, data });
