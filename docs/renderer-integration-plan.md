@@ -321,6 +321,21 @@ On December 7, 2026, the Firestore SDK read scope used by the existing productio
 
 Before the change, the signed APK on a Pixel 6 API 33 emulator showed an empty React Native Home body. After the change, a cold launch of the same installed APK loaded live Showcase Home. With **Rendering: React Native** selected, **Controls demo** opened **Component reference**, and its **Text** card loaded the typography examples. This verification used production content and the existing signed APK. The allowlist repair did not require a rebuild or a new download.
 
+### AppstentRN 0.0.8 and Preview public release candidates
+
+The SDK release includes authored navigation and content recovery, platform overrides, active environment design tokens, WebView layout, Android system icon aliases, and viewport-sized video paging. The release updates `markdown-it` to `14.3.3`. The locked mobile dependency audit reported zero high or critical advisories. The `v0.0.7` candidate remains a GitHub source tag. The trusted publishing workflow published `0.0.8` under npm `latest` on December 7, 2026. [npm package](https://www.npmjs.com/package/@appstent/react-native/v/0.0.8) · [Publish run](https://github.com/Appversation/appstent-rn/actions/runs/47861389385)
+
+The tagged SDK verification run passed the 89 SDK tests and TypeScript check. Its tarball matches the SDK embedded in the private mobile renderer `0.0.9`, which passed 17 Preview integration tests and TypeScript checks. The SDK SHA-256 is `7f694e174ea47b33f935f48eb47f70de07c60baa85def9fd672a01aed750795e`. The mobile archive SHA-256 is `a4ab270d8fd96ab82451ae2d61187cb0e8458fcd526f64fe3b361c9994299abb`. Both Preview hosts pin the same mobile archive and require SDK `0.0.8` at the bridge handshake. [SDK package verification](https://github.com/Appversation/appstent-rn/actions/runs/47860763033) · [iOS renderer asset](https://github.com/Appversation/Appversation-Showcase-iOS/releases/tag/rn-preview-mobile-0.0.9) · [Android renderer asset](https://github.com/Appversation/Appversation-Showcase-Android/releases/tag/rn-preview-mobile-0.0.9)
+
+| Candidate | Verified | Public release gates |
+| --- | --- | --- |
+| iOS `1.3.4 (38)` | Development-signed Release archive for the existing app ID. Strict signature verification passed. The archive contains the SDK 0.0.8 Hermes bundle and signed Flutter provenance. | Export or upload through App Store Connect, test build 38 on the internal channel with live Showcase and Author pairing, then submit the selected build for App Review. |
+| Android `1.0 (4)` | Unsigned Release packaging fixture for the existing app ID. All six host unit tests passed. The APK contains Flutter and Hermes for all three supported ABIs and passes 16 KB ZIP alignment. | Rebuild with production Firebase and the scoped Android Showcase key. Sign with the public APK's existing certificate. Verify an in-place upgrade from code 3, then test live Home, Controls demo, and Author pairing in React Native before replacing the public APK. |
+
+The organization’s GitHub Actions billing or spending limit blocked the hosted iOS and Android jobs before any build steps ran. Local release builds passed. [iOS hosted check](https://github.com/Appversation/Appversation-Showcase-iOS/actions/runs/47861148085) · [Android hosted check](https://github.com/Appversation/Appversation-Showcase-Android/actions/runs/47861251681)
+
+For the public app release notes, use “Improves React Native previews for authored links, web content, videos, and Android carousels.”
+
 ## Shared release acceptance
 
 - Use checked-in conformance fixtures plus a representative Showcase document. Compare Native, Flutter, and RN for the same platform and viewport. Cover platform overrides, explicit null and aliases, tokens across include and route boundaries, navigation, scanner, auth visibility, local/system images, custom views, media, accessibility, selection, and motion.
