@@ -12,6 +12,7 @@ interface LayoutProposal {
     unboundedWidth?: boolean;
     unboundedHeight?: boolean;
     intrinsicRoot?: boolean;
+    pageViewport?: boolean;
 }
 
 export const ContentLayoutContext = createContext<LayoutProposal>({ intrinsicRoot: true });
@@ -48,6 +49,10 @@ export function contentFrame(
         ? content.getArray<unknown>('views').filter(isDescriptor) : [];
     const viewport = usesViewport(type, scrollable);
     const fill = content.get('fillModifier');
+    const unframedPageVideo = type === 'video' && proposal.pageViewport &&
+        ['width', 'height', 'idealWidth', 'idealHeight', 'percentWidth', 'percentHeight'].every(
+            key => style.number(content.get(key)) === undefined,
+        );
     const unboundedMainAxis = (proposal.mainAxis === 'width' && proposal.unboundedWidth) ||
         (proposal.mainAxis === 'height' && proposal.unboundedHeight);
     const frame: ViewStyle = { flexShrink: unboundedMainAxis ? 0 : 1 };
@@ -72,6 +77,7 @@ export function contentFrame(
                 [axis, 'ideal' + suffix, 'percent' + suffix].every(key => style.number(read(key)) === undefined);
         });
         const implicitFill = !fixed && (viewport || (arranged && stackAxis === axis) || childUsesAvailable ||
+            unframedPageVideo ||
             ((type === 'image' || type === 'video') && width && number('height') === undefined &&
                 number('idealHeight') === undefined && number('percentHeight') === undefined) ||
             (type === 'progressView' && width && content.get('progressType') !== 'circular') ||

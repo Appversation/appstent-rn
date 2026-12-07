@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Button, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { ViewContent } from '../../ViewContent';
 
@@ -7,6 +8,7 @@ interface WebContentViewProps {
 }
 
 export const WebContentView: React.FC<WebContentViewProps> = ({ viewContent }) => {
+    const [attempt, setAttempt] = useState(0);
     const source = viewContent.get<string>('source', 'url');
     if (!source) {
         return null;
@@ -15,16 +17,22 @@ export const WebContentView: React.FC<WebContentViewProps> = ({ viewContent }) =
     const embedded = viewContent.get('sourceType') === 'embedded';
     return (
         <WebView
+            key={JSON.stringify([embedded, source, attempt])}
             source={embedded ? { html: source } : { uri: source }}
-            style={{ flex: 1, alignSelf: 'stretch' }}
-            onError={(syntheticEvent) => {
-                const { nativeEvent } = syntheticEvent;
-                console.warn('WebView error: ', nativeEvent);
-            }}
-            onHttpError={(syntheticEvent) => {
-                const { nativeEvent } = syntheticEvent;
-                console.warn('WebView HTTP error: ', nativeEvent);
-            }}
+            containerStyle={styles.viewport}
+            startInLoadingState
+            onHttpError={({ nativeEvent }) => console.warn('WebView HTTP error: ', nativeEvent)}
+            renderError={() => (
+                <View style={styles.error}>
+                    <Text accessibilityRole="alert">Unable to load this web page.</Text>
+                    <Button title="Retry" onPress={() => setAttempt(value => value + 1)} />
+                </View>
+            )}
         />
     );
 };
+
+const styles = StyleSheet.create({
+    viewport: { alignSelf: 'stretch' },
+    error: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16 },
+});

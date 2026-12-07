@@ -1,6 +1,6 @@
 import { ViewContent } from '@appstent/react-native';
 import React from 'react';
-import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Animated, Button, Platform, StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PreviewSurface } from '../src/PreviewSurface';
@@ -36,6 +36,20 @@ afterEach(() => {
 const frames = () => renderer.root.findAllByType(View).filter(node => node.props.collapsable === false && node.props.onLayout);
 const label = (text: string) => renderer.root.findAllByType(Text).find(node => node.props.children === text);
 const actions = () => renderer.root.findAll(node => node.props?.testID === 'details' && !!node.props.onPress);
+
+test('lets the sample retry an unavailable Home include', async () => {
+    const resolveDocument = jest.fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ type: 'text', text: 'Controls demo' });
+    await act(async () => {
+        renderer = create(<PreviewSurface surfaceId="sample" host={{ resolveDocument, onEvent: jest.fn() }}
+            snapshot={{ ...snapshot, interactionMode: 'sample',
+                document: { type: 'included', source: 'Showcase/AppstentHome' } }} />);
+    });
+    expect(label('Unable to load this content.')).toBeDefined();
+    await act(async () => { renderer.root.findByType(Button).props.onPress(); });
+    expect(label('Controls demo')).toBeDefined();
+});
 
 test('renders two surfaces with independent inline content, tokens, asset callbacks, and allowlisted actions', () => {
     const left = {

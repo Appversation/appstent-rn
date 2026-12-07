@@ -1,5 +1,6 @@
 import React from 'react';
-import { Platform, Text, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, Button, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Video from 'react-native-video';
 import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -159,6 +160,56 @@ test('opens an authored stack destination from a link inside its bottom tabs', (
         expect(trigger).toBeDefined();
         act(() => trigger!.props.onPress());
         expect(renderer!.root.findAllByType(Text).map(text => text.props.children)).toContain('Tab details');
+    } finally {
+        if (renderer) act(() => renderer?.unmount());
+    }
+});
+
+test('shows a retryable route error after an empty host response', async () => {
+    let firstReply!: (value: null) => void;
+    const resolveDocument = jest.fn()
+        .mockImplementationOnce(() => new Promise<null>(resolve => { firstReply = resolve; }))
+        .mockResolvedValueOnce({ type: 'text', text: 'Component reference' });
+    let renderer: ReactTestRenderer | undefined;
+    try {
+        act(() => {
+            renderer = create(<AppstentView resolveDocument={resolveDocument} viewContent={{
+                type: 'navigationView',
+                views: [{ type: 'navigationLink', route: 'Examples/Controls/ComponentsReference',
+                    triggerView: { type: 'text', text: 'Controls demo' } }],
+            }} />);
+        });
+        act(() => renderer!.root.findByType(TouchableOpacity).props.onPress());
+        expect(renderer!.root.findByType(ActivityIndicator).props.accessibilityLabel).toBe('Loading content');
+        await act(async () => { firstReply(null); });
+        expect(renderer!.root.findAllByType(Text).some(node => node.props.children === 'Unable to load this content.'))
+            .toBe(true);
+        await act(async () => { renderer!.root.findByType(Button).props.onPress(); });
+        expect(resolveDocument).toHaveBeenCalledTimes(2);
+        expect(renderer!.root.findAllByType(Text).some(node => node.props.children === 'Component reference')).toBe(true);
+    } finally {
+        if (renderer) act(() => renderer?.unmount());
+    }
+});
+
+test('fills vertical video pages and plays only the selected page', () => {
+    let renderer: ReactTestRenderer | undefined;
+    try {
+        act(() => {
+            renderer = create(<AppstentView viewContent={{
+                type: 'tabbedView', tabStyle: 'pageStyle', pagerAxis: 'vertical',
+                tabs: ['first', 'second'].map(source => ({
+                    tabContent: { type: 'video', source, autoplay: true, scalingMode: 'scaledToFill' },
+                })),
+            }} />);
+        });
+        const players = () => renderer!.root.findAllByType(Video);
+        expect(players().map(player => player.props.paused)).toEqual([false, true]);
+        expect(renderer!.root.findAllByType(View).map(node => StyleSheet.flatten(node.props.style)))
+            .toContainEqual(expect.objectContaining({ width: '100%', height: '100%', aspectRatio: undefined }));
+        const pager = renderer!.root.findAll(node => node.props.orientation === 'vertical' && node.props.onPageSelected).at(-1);
+        act(() => pager!.props.onPageSelected({ nativeEvent: { position: 1 } }));
+        expect(players().map(player => player.props.paused)).toEqual([true, false]);
     } finally {
         if (renderer) act(() => renderer?.unmount());
     }

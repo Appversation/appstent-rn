@@ -93,6 +93,7 @@ test('renders remote and embedded web sources and honors the active platform ali
         'ios:source': 'https://example.com/ios',
     });
     expect(root.findByType(WebView).props.source).toEqual({ uri: 'https://example.com/android' });
+    expect(StyleSheet.flatten(root.findByType(WebView).props.containerStyle)).toMatchObject({ alignSelf: 'stretch' });
     expect(render({
         type: 'webView',
         sourceType: 'embedded',
@@ -108,6 +109,17 @@ test('sizes the shared unframed system image from its available width', () => {
     expect(StyleSheet.flatten(symbol?.props.style)).toMatchObject({ width: '100%', aspectRatio: 1 });
     act(() => symbol?.props.onLayout({ nativeEvent: { layout: { width: 216, height: 216 } } }));
     expect(root.findByType(MaterialIcons).props).toMatchObject({ name: 'photo', size: 216 });
+});
+
+test('renders the Showcase control icons with Material equivalents on Android', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const root = render({
+        type: 'hStack',
+        views: ['slider.horizontal.3', 'play.rectangle.fill', 'rectangle.grid.2x2.fill'].map(source => ({
+            type: 'image', sourceType: 'system', source, width: 24, height: 24,
+        })),
+    });
+    expect(root.findAllByType(MaterialIcons).map(icon => icon.props.name)).toEqual(['tune', 'smart-display', 'grid-view']);
 });
 
 test('preserves the shared fit and fill image frames and crops a non-square fill', () => {

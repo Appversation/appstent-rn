@@ -10,6 +10,8 @@ import { useContentStyle } from '../../providers/ContentStyleContext';
 import { AppstentView } from '../AppstentView';
 import { ContentNavigator, useContentNavigators } from '../ContentNavigator';
 import { useReducedMotion } from '../EntranceMotion';
+import { ContentLayoutContext } from '../ContentLayout';
+import { ContentMediaActivityContext } from '../ContentMediaActivity';
 
 interface TabBarContentViewProps {
     viewContent: ViewContent;
@@ -24,6 +26,7 @@ interface ContentTab {
 
 const Tab = createBottomTabNavigator();
 const AnimatedPagerView = Animated.createAnimatedComponent(PagerView);
+const pageLayout = { intrinsicRoot: true, pageViewport: true };
 
 export const TabBarContentView: React.FC<TabBarContentViewProps> = ({ viewContent }) => {
     const { enabled, activate } = useContentInteraction(viewContent);
@@ -89,6 +92,7 @@ function ContentPager({ tabs, viewContent, initialIndex, vertical, enabled, acti
     const onPageScroll = useMemo(() => Animated.event([{ nativeEvent: { position, offset } }],
         { useNativeDriver: true }), [position, offset]);
     const navigators = useContentNavigators();
+    const parentMediaActive = useContext(ContentMediaActivityContext);
     const rotating = viewContent.get('autorotate') === true;
     const hasEffect = viewContent.get('effects') === '3DRotate';
     const reduceMotion = useReducedMotion(true);
@@ -138,15 +142,22 @@ function ContentPager({ tabs, viewContent, initialIndex, vertical, enabled, acti
                         extrapolate: 'clamp',
                     });
                     const transform = [{ perspective: 1000 }, vertical ? { rotateX: rotation } : { rotateY: rotation }];
+                    const page = (
+                        <ContentMediaActivityContext.Provider value={parentMediaActive && activeIndex === index}>
+                            <ContentLayoutContext.Provider value={pageLayout}>
+                                <AppstentView viewContent={tab.content} />
+                            </ContentLayoutContext.Provider>
+                        </ContentMediaActivityContext.Provider>
+                    );
                     return (
                         <View key={tab.key} collapsable={false} style={styles.page}
                             accessibilityElementsHidden={activeIndex !== index}
                             importantForAccessibility={activeIndex === index ? undefined : 'no-hide-descendants'}>
                             {hasEffect ? (
                                 <Animated.View style={[styles.tabContent, reduceMotion === false && { transform }]}>
-                                    <AppstentView viewContent={tab.content} />
+                                    {page}
                                 </Animated.View>
-                            ) : <AppstentView viewContent={tab.content} />}
+                            ) : page}
                         </View>
                     );
                 })}

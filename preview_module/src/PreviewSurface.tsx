@@ -150,6 +150,7 @@ function Presentation({ surfaceId, snapshot, host, content, controls }: {
                     designTokens={designTokens ?? emptyTokens}
                     preview={{
                         documentVersions: controls?.invalidations,
+                        showIncludeLoadErrors: interactionMode === 'sample',
                         selectedPath: live ? controls?.selectedPath : undefined,
                         onSelect: live ? onSelect : undefined,
                         resolveFontFamily,

@@ -4,6 +4,7 @@ import Video from 'react-native-video';
 import { ViewContent } from '../../ViewContent';
 import { useContentStyle } from '../../providers/ContentStyleContext';
 import { ContentFrameContext } from '../ContentLayout';
+import { ContentMediaActivityContext } from '../ContentMediaActivity';
 
 interface VideoViewProps {
     viewContent: ViewContent;
@@ -19,6 +20,7 @@ export const VideoView: React.FC<VideoViewProps> = ({ viewContent }) => {
     const resizeMode = viewContent.get('scalingMode') === 'scaledToFill' ? 'cover' : 'contain';
     const style = useContentStyle();
     const frame = useContext(ContentFrameContext);
+    const mediaActive = useContext(ContentMediaActivityContext);
     const { width, height } = frame ?? { width: style.number(viewContent.get('width')),
         height: style.number(viewContent.get('height')) };
 
@@ -44,7 +46,7 @@ export const VideoView: React.FC<VideoViewProps> = ({ viewContent }) => {
                 style={styles.video}
                 resizeMode={resizeMode}
                 repeat={repeat}
-                paused={!autoplay}
+                paused={!autoplay || !mediaActive}
                 muted={muted}
                 controls={controls}
             />
