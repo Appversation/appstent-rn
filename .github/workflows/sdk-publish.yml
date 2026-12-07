@@ -1,4 +1,4 @@
-name: Publish verified SDK to npm next
+name: Publish verified SDK to npm
 
 on:
   workflow_dispatch:
@@ -11,6 +11,13 @@ on:
         description: SHA-256 of the tarball that passed native consumer verification
         required: true
         type: string
+      dist_tag:
+        description: npm distribution tag
+        type: choice
+        options:
+          - next
+          - latest
+        default: next
 
 permissions:
   actions: read
@@ -49,23 +56,29 @@ jobs:
       - name: Verify and publish the original archive
         env:
           VERIFIED_SHA256: ${{ inputs.sha256 }}
+          NPM_DIST_TAG: ${{ inputs.dist_tag }}
         run: |
           [[ "$VERIFIED_SHA256" =~ ^[0-9a-f]{64}$ ]]
           version="${GITHUB_REF#refs/tags/v}"
+          [[ "$NPM_DIST_TAG" == next || "$NPM_DIST_TAG" == latest ]]
+          if [[ "$NPM_DIST_TAG" == latest && "$version" == *-* ]]; then
+            echo 'Publish prerelease versions to next.' >&2
+            exit 1
+          fi
           archive="candidate/appstent-react-native-$version.tgz"
           printf '%s  %s\n' "$VERIFIED_SHA256" "$archive" | sha256sum --check --strict
           tar -xOzf "$archive" package/package.json | jq -e --arg version "$version" \
             '.name == "@appstent/react-native" and .version == $version and (.private == null or .private == false)'
           integrity="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
-          npm publish "./$archive" --access public --tag next --ignore-scripts
+          npm publish "./$archive" --access public --tag "$NPM_DIST_TAG" --ignore-scripts
           # npm may acknowledge the upload before its publish-time scan makes it available.
           for attempt in {1..61}; do
-            if npm view '@appstent/react-native@next' version dist.integrity --json --prefer-online --fetch-retries=0 2>/dev/null | jq -e \
+            if npm view "@appstent/react-native@$NPM_DIST_TAG" version dist.integrity --json --prefer-online --fetch-retries=0 2>/dev/null | jq -e \
                 --arg version "$version" --arg integrity "$integrity" \
                 '.version == $version and .["dist.integrity"] == $integrity'; then
               exit 0
             fi
             if [[ "$attempt" != 61 ]]; then sleep 20; fi
           done
-          echo 'npm accepted the upload, but the verified version is still unavailable under next.' >&2
+          echo "npm accepted the upload, but the verified version is still unavailable under $NPM_DIST_TAG." >&2
           exit 1

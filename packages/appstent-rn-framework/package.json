@@ -1,6 +1,6 @@
 {
   "name": "@appstent/react-native",
-  "version": "0.0.7-rc.2",
+  "version": "0.0.7",
   "description": "Render Appstent CMS content in React Native apps.",
   "license": "MIT",
   "repository": {
