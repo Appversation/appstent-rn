@@ -1,7 +1,7 @@
 {
   "name": "@appstent/preview-module",
   "private": true,
-  "version": "0.0.8",
+  "version": "0.0.9",
   "main": "index.js",
   "engines": {
     "node": ">=20.19.4"
@@ -12,7 +12,7 @@
     "test": "jest --runInBand --watchman=false"
   },
   "dependencies": {
-    "@appstent/react-native": "file:vendor/appstent-react-native-0.0.7.tgz",
+    "@appstent/react-native": "file:vendor/appstent-react-native-0.0.8.tgz",
     "@react-native-async-storage/async-storage": "2.1.2",
     "@react-native-vector-icons/material-icons": "12.4.0",
     "@react-navigation/native": "7.5.2",
