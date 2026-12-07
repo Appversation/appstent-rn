@@ -1,8 +1,8 @@
 # React Native Preview module
 
-This private module registers `AppstentPreview` through `index.js`. The mobile lockfile pins the verified SDK `0.0.6` tarball, which contains the RN2 document and presentation hooks. The SDK schema SHA-256 is `59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962`.
+This private module registers `AppstentPreview` through `index.js`. The mobile lockfile pins the verified SDK `0.0.7-rc.2` tarball, which contains the RN2 document and presentation hooks. The SDK schema SHA-256 is `59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962`.
 
-Run from the repository root with Node 20.19.4 or newer. Use the pinned SDK 0.0.6 archive. The stage command checks its SHA-256 against the pin. Stage the mobile source package and install its frozen dependencies in a fresh directory.
+Run from the repository root with Node 20.19.4 or newer. Use the pinned SDK 0.0.7-rc.2 archive. The stage command checks its SHA-256 against the pin. Stage the mobile source package and install its frozen dependencies in a fresh directory.
 
 If the archive is missing, rebuild it from the SDK source in a clean checkout using
 `yarn install --frozen-lockfile` and `npm run sdk:pack`. The rebuilt archive must
@@ -10,7 +10,7 @@ match the pin before it can be used.
 
 ```sh
 node preview_module/native/delivery/stage-mobile.cjs \
-  dist/sdk/appstent-react-native-0.0.6.tgz /tmp/appstent-preview-mobile
+  dist/sdk/appstent-react-native-0.0.7-rc.2.tgz /tmp/appstent-preview-mobile
 cd /tmp/appstent-preview-mobile
 npm ci --ignore-scripts
 npm run typecheck
@@ -26,9 +26,9 @@ installing dependencies. Name the archive using the renderer version in
 ```sh
 cd /tmp
 node /path/to/AppstentRN/preview_module/native/delivery/stage-mobile.cjs \
-  /path/to/appstent-react-native-0.0.6.tgz appstent-preview-mobile-0.0.5
-COPYFILE_DISABLE=1 tar -czf appstent-preview-mobile-0.0.5.tgz appstent-preview-mobile-0.0.5
-shasum -a 256 appstent-preview-mobile-0.0.5.tgz > appstent-preview-mobile-0.0.5.tgz.sha256
+  /path/to/appstent-react-native-0.0.7-rc.2.tgz appstent-preview-mobile-0.0.7
+COPYFILE_DISABLE=1 tar -czf appstent-preview-mobile-0.0.7.tgz appstent-preview-mobile-0.0.7
+shasum -a 256 appstent-preview-mobile-0.0.7.tgz > appstent-preview-mobile-0.0.7.tgz.sha256
 ```
 
 ## Bridge draft
@@ -62,7 +62,7 @@ From the repository root, prepare the disposable bare React Native consumer with
 
 ```sh
 bash preview_module/native/fixture/prepare.sh \
-  dist/sdk/appstent-react-native-0.0.6.tgz /tmp/appstent-rn4-fixture
+  dist/sdk/appstent-react-native-0.0.7-rc.2.tgz /tmp/appstent-rn4-fixture
 ```
 
 From the fixture's iOS directory, run `RCT_USE_RN_DEP=1 RCT_USE_PREBUILT_RNCORE=1 pod install --deployment` with CocoaPods 1.17.0 and build the Release scheme `AppstentRNFramework` for a simulator. From the Android directory, build with `bash gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a`. Both fixture apps use bundle ID `com.appstent.rn2fixture`.

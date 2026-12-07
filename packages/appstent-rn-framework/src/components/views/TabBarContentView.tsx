@@ -50,6 +50,7 @@ export const TabBarContentView: React.FC<TabBarContentViewProps> = ({ viewConten
                     else event.preventDefault();
                 } }}
                 screenOptions={{
+                    headerShown: viewContent.get('isBarHidden') !== true,
                     tabBarStyle: styles.tabBar,
                     tabBarActiveTintColor: '#007AFF',
                     tabBarInactiveTintColor: '#8E8E93',

@@ -25,6 +25,7 @@ export const NavigationContentView: React.FC<NavigationContentViewProps> = ({ vi
     const views = viewContent.getArray<ViewDescriptor>('views').filter(isDescriptor);
     const barTitle = viewContent.get<string>('barTitle') ?? '';
     const toolbarViews = viewContent.getArray<ViewDescriptor>('toolbarViews');
+    const showsHeader = viewContent.get('isBarHidden') !== true;
 
     const routes = new Map<string, ViewDescriptor>();
     views.slice(1).forEach(view => {
@@ -47,8 +48,9 @@ export const NavigationContentView: React.FC<NavigationContentViewProps> = ({ vi
     return (
         <ContentNavigator>
             <ContentRouteContext.Provider value>
-                <Stack.Navigator screenOptions={{ headerShown: viewContent.get('isBarHidden') !== true }}>
+                <Stack.Navigator screenOptions={{ headerShown: showsHeader }}>
                     <Stack.Screen name="AppstentRoot" options={{
+                        headerShown: showsHeader && viewContent.descriptor.__appstentPreviewHideRootNavigationBar !== true,
                         title: barTitle,
                         headerRight: () => (
                             <View style={styles.toolbar}>

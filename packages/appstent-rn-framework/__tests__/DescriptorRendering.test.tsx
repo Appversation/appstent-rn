@@ -30,12 +30,21 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 // Exercise the SDK's screen, icon and toolbar render callbacks without mounting native navigation.
+const mockScreenOptions = jest.fn();
+const mockRouteOptions = jest.fn();
+
 function mockCreateNavigator() {
     return {
-        Navigator: ({ children }: React.PropsWithChildren) => children,
-        Screen: ({ name, children, options }: any) => name === 'AppstentDestination' ? null : (
-            <>{options?.headerRight?.()}{options?.tabBarIcon?.()}{children()}</>
-        ),
+        Navigator: ({ children, screenOptions }: React.PropsWithChildren<{ screenOptions?: unknown }>) => {
+            mockScreenOptions(screenOptions);
+            return children;
+        },
+        Screen: ({ name, children, options }: any) => {
+            mockRouteOptions(name, options);
+            return name === 'AppstentDestination' ? null : (
+                <>{options?.headerRight?.()}{options?.tabBarIcon?.()}{children()}</>
+            );
+        },
     };
 }
 
@@ -203,6 +212,42 @@ test('keeps unversioned decoding permissive and reports invalid versioned fields
             ]),
         });
     }
+});
+
+test.each([
+    ['ios', false],
+    ['android', true],
+] as const)('uses the resolved bottom-tab header visibility on %s', (platform, headerShown) => {
+    jest.replaceProperty(Platform, 'OS', platform);
+    mockScreenOptions.mockClear();
+    render({
+        schemaVersion: '1.0.0',
+        type: 'tabbedView',
+        'ios:isBarHidden': true,
+        tabs: [{ title: 'Scan', tabContent: { type: 'text', text: 'Scan content' } }],
+    });
+    expect(mockScreenOptions).toHaveBeenCalledWith(expect.objectContaining({ headerShown }));
+    expect(renderedText()).toContain('Scan content');
+});
+
+test.each([
+    [true, false, true],
+    [false, true, true],
+    [true, false, false],
+])('applies a preview header override only to the root', (hideRoot, rootShown, destinationsShown) => {
+    mockScreenOptions.mockClear();
+    mockRouteOptions.mockClear();
+    render({
+        schemaVersion: '1.0.0',
+        type: 'navigationView',
+        isBarHidden: !destinationsShown,
+        __appstentPreviewHideRootNavigationBar: hideRoot,
+        views: [{ type: 'text', text: 'Home content' }],
+    });
+    expect(mockScreenOptions).toHaveBeenCalledWith(expect.objectContaining({ headerShown: destinationsShown }));
+    expect(mockRouteOptions).toHaveBeenCalledWith('AppstentRoot', expect.objectContaining({ headerShown: rootShown }));
+    expect(mockRouteOptions).toHaveBeenCalledWith('AppstentDestination', expect.any(Function));
+    expect(renderedText()).toContain('Home content');
 });
 
 test.each(['ios', 'android'] as const)('validates both versioned platform profiles on %s', platform => {
