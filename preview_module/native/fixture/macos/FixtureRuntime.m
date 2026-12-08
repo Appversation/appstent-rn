@@ -69,7 +69,7 @@ RCT_EXPORT_METHOD(emitEvent:(NSDictionary *)event)
   NSString *type = event[@"type"];
   if ([type isEqualToString:@"runtimeReady"]) {
     surface.runtimeReady = [event[@"bridgeVersion"] isEqual:@1] &&
-        [event[@"sdkVersion"] isEqual:@"0.0.5"] && [event[@"profiles"] containsObject:@"ios"];
+        [event[@"sdkVersion"] isEqual:@"0.0.8"] && [event[@"profiles"] containsObject:@"ios"];
     [self publish:surfaceID];
   } else if (![event[@"revision"] isEqual:surface.revision]) {
     return;

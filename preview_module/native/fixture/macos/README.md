@@ -1,10 +1,10 @@
 # RN3 macOS authored Preview fixture
 
-This arm64 Release fixture embeds the RN2 Preview shell and SDK 0.0.5 in two AppKit React roots in a SwiftUI window. The roots share one Hermes runtime and fit into two 402 × 874 logical viewports. Each root has its own bridge revision, document, iOS document profile, design tokens, and host-resolved include. The app launches from its embedded Metro bundle.
+This arm64 Release fixture embeds the RN2 Preview shell and SDK 0.0.8 in two AppKit React roots in a SwiftUI window. The roots share one Hermes runtime and fit into two 402 × 874 logical viewports. Each root has its own bridge revision, document, iOS document profile, design tokens, and host-resolved include. The app launches from its embedded Metro bundle.
 
 ## Run the fixture
 
-Use an arm64 Mac with Xcode 27, an arm64 Node installation (tested with Node 24.22.3 and npm 11.8.0), and CocoaPods 1.17.0. Run from the fixture directory with CocoaPods and its gems available to the same Ruby on `PATH`. The script uses the RN2 candidate at `dist/sdk/appstent-react-native-0.0.5.tgz` in AppstentRN. Set `APPSTENT_SDK_ARCHIVE` to use another copy of the same archive. The script verifies its SHA-256 before the locked install.
+Use an arm64 Mac with Xcode 27, an arm64 Node installation (tested with Node 24.22.3 and npm 11.8.0), and CocoaPods 1.17.0. Run from the fixture directory with CocoaPods and its gems available to the same Ruby on `PATH`. The script uses the published SDK tarball at `dist/sdk/appstent-react-native-0.0.8.tgz` in AppstentRN. Set `APPSTENT_SDK_ARCHIVE` to use another copy of the same archive. The script verifies its SHA-256 before the locked install.
 
 ```sh
 ./script/build_and_run.sh --verify /tmp/rn3-preview-evidence
@@ -49,8 +49,8 @@ Metro maps the mobile-only imports to fixture adapters. Stack and tabs use React
 
 ## Runtime and SDK pins
 
-- React Native macOS 0.81.2 declares React Native 0.81.5 and React `^19.1.4`. The frozen SDK 0.0.5 archive declares React `19.1.0`. This private fixture installs the exact archive with npm's peer enforcement disabled locally and validates a single React 19.1.4 resolution from the SDK, React Native macOS, and shared shell. The entry point also checks the running React version, macOS platform, and Hermes. A distribution candidate needs compatible published peer metadata. [React Native macOS 0.81.2 release](https://github.com/microsoft/react-native-macos/releases/tag/v0.81.2)
-- SDK 0.0.5 has tarball SHA-256 `77c8b0dc050f2d1b9bd338303ceb48b5a71d954655d440db4dd1f0130c55fb25` and schema SHA-256 `59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962`. The mobile Preview module also pins this archive.
+- React Native macOS 0.81.2 declares React Native 0.81.5 and React `^19.1.4`. SDK 0.0.8 declares React `19.1.0`. This private fixture installs the exact archive with npm's peer enforcement disabled locally and validates a single React 19.1.4 resolution from the SDK, React Native macOS, and shared shell. The entry point also checks the running React version, macOS platform, and Hermes. [React Native macOS 0.81.2 release](https://github.com/microsoft/react-native-macos/releases/tag/v0.81.2)
+- SDK 0.0.8 has tarball SHA-256 `7f694e174ea47b33f935f48eb47f70de07c60baa85def9fd672a01aed750795e`. Mobile renderer 0.0.9 embeds the same archive.
 
 ## Consume the RN4 framework candidate
 
