@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, Platform, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Platform, ScrollView, SectionList, StyleSheet, Text, View } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { AppstentView, type ViewDescriptor } from '../src';
 // Unmodified fixtures from AppstentAuthor/Audits/fixtures.
@@ -112,6 +112,35 @@ test('preserves nested content size along the scroll direction', () => {
         expect.objectContaining({ backgroundColor: '#F7F9FC', flexShrink: 0 }),
         expect.objectContaining({ backgroundColor: '#EEEEEE', flexShrink: 0 }),
     ]));
+});
+
+test('sizes carousel images from the finite height when nested cards have no width', () => {
+    const remoteImage = {
+        type: 'image', sourceType: 'remote', source: 'https://example.com/card.png', clipShape: 'circle',
+    };
+    const root = render({
+        type: 'hStack', scrollable: true, height: 150, padding: 4, views: [
+            {
+                type: 'vStack', alignment: 'center', padding: 6, views: [
+                    remoteImage, { type: 'text', text: 'Sample Item', fontSize: 12 },
+                ],
+            },
+            { ...remoteImage, width: 80 },
+            { ...remoteImage, height: 48 },
+        ],
+    });
+    const [intrinsicImage, fixedWidthImage, fixedHeightImage] = root.findAllByType(Image);
+    expect(styleOf(intrinsicImage)).toMatchObject({
+        width: undefined, height: 130, aspectRatio: 1, maxHeight: '100%',
+    });
+    act(() => intrinsicImage.props.onLoad({ nativeEvent: { source: { width: 300, height: 200 } } }));
+    expect(styleOf(intrinsicImage)).toMatchObject({ width: undefined, height: 130, aspectRatio: 1.5 });
+    act(() => intrinsicImage.props.onLayout({ nativeEvent: { layout: { width: 195, height: 112 } } }));
+    expect(styleOf(intrinsicImage)).toMatchObject({ width: 168, height: 130 });
+    act(() => intrinsicImage.props.onLayout({ nativeEvent: { layout: { width: 168, height: 130 } } }));
+    expect(styleOf(intrinsicImage)).toMatchObject({ width: undefined, height: 130, aspectRatio: 1.5 });
+    expect(styleOf(fixedWidthImage)).toMatchObject({ width: 80, height: undefined });
+    expect(styleOf(fixedHeightImage)).toMatchObject({ width: undefined, height: 48 });
 });
 
 test.each(['android', 'ios'] as const)('keeps shadowed cards intrinsic inside a scroll on %s', platform => {

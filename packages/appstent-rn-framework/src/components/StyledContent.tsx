@@ -108,6 +108,11 @@ export function StyledContent({
                 intrinsicRoot: true,
                 unboundedWidth: frameWidth == null && proposal.unboundedWidth,
                 unboundedHeight: frameHeight == null && proposal.unboundedHeight,
+                horizontalScrollHeight: proposal.horizontalScrollHeight === undefined ? undefined
+                    : Math.max(0, Math.min(
+                        proposal.horizontalScrollHeight - 2 * padding,
+                        typeof frameHeight === 'number' ? frameHeight : Infinity,
+                    )),
             }}>
                 <ContentAppearanceContext.Provider value={appearance}>
                     {navigationContainer ? <View style={styles.navigator}>{children}</View> : children}

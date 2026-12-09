@@ -49,6 +49,8 @@ export function StackContentView({ viewContent, direction, dataProvider }: Stack
             mainAxis: horizontal ? 'width' : 'height',
             unboundedWidth: (frame.width == null && parent.unboundedWidth) || (scrollable && horizontal),
             unboundedHeight: (frame.height == null && parent.unboundedHeight) || (scrollable && !horizontal),
+            horizontalScrollHeight: scrollable && horizontal && typeof frame.height === 'number'
+                ? frame.height : parent.horizontalScrollHeight,
         }}>
             {views.map((view, index) => (
                 <AppstentView key={descriptorKey(view, index)} viewContent={view} customDataProvider={dataProvider} />

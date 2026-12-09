@@ -11,6 +11,7 @@ interface LayoutProposal {
     mainAxis?: Axis;
     unboundedWidth?: boolean;
     unboundedHeight?: boolean;
+    horizontalScrollHeight?: number;
     intrinsicRoot?: boolean;
     pageViewport?: boolean;
 }

@@ -8,7 +8,7 @@ import { SFSymbol } from 'react-native-sfsymbols';
 import { ViewContent } from '../../ViewContent';
 import { ContentDataContext } from '../../providers/ContentDataContext';
 import { ContentAppearanceContext, useContentStyle } from '../../providers/ContentStyleContext';
-import { ContentFrameContext } from '../ContentLayout';
+import { ContentFrameContext, ContentLayoutContext } from '../ContentLayout';
 
 interface ImageViewProps {
     viewContent: ViewContent;
@@ -123,8 +123,13 @@ export const ImageView: React.FC<ImageViewProps> = ({ viewContent }) => {
     const style = useContentStyle();
     const appearance = useContext(ContentAppearanceContext);
     const frame = useContext(ContentFrameContext);
+    const proposal = useContext(ContentLayoutContext);
     const { width, height } = frame ?? { width: style.number(viewContent.get('width')),
         height: style.number(viewContent.get('height')) };
+    // A percentage width inside a horizontal scroll can resolve against the
+    // scroll content rather than the viewport. Size these images from height.
+    const intrinsic = proposal.unboundedWidth === true && width === undefined && height === undefined;
+    const heightLimit = intrinsic ? proposal.horizontalScrollHeight : undefined;
     const name = viewContent.get<string>('source', 'url');
     const sourceType = viewContent.get<string>('sourceType');
     if (!name) return null;
@@ -146,9 +151,11 @@ export const ImageView: React.FC<ImageViewProps> = ({ viewContent }) => {
     const resolved = remote ? undefined : resolveImageSource?.(source, system ? 'system' : 'local');
 
     if (system && resolved === undefined) {
+        const symbolHeight = intrinsic ? (heightLimit ?? intrinsicPlaceholderSize) : height;
+        const sizeLimit = intrinsic ? styles.intrinsicImage : undefined;
         if (Platform.OS === 'ios' && UIManager.hasViewManagerConfig('RNSfsymbols')) {
             return (
-                <View style={[styles.symbol, imageFrame(width, height, 1)]}>
+                <View style={[styles.symbol, imageFrame(width, symbolHeight, 1), sizeLimit]}>
                     <SFSymbol name={source} color={tintColor} resizeMode={resizeMode} style={styles.nativeSymbol} />
                 </View>
             );
@@ -161,7 +168,8 @@ export const ImageView: React.FC<ImageViewProps> = ({ viewContent }) => {
         return <SystemImage
             icon={icon as MaterialIconsIconName}
             width={width}
-            height={height}
+            height={symbolHeight}
+            intrinsic={intrinsic}
             fill={resizeMode === 'cover'}
             color={tintColor}
         />;
@@ -173,6 +181,8 @@ export const ImageView: React.FC<ImageViewProps> = ({ viewContent }) => {
         source={imageSource}
         width={width}
         height={height}
+        intrinsic={intrinsic}
+        heightLimit={heightLimit}
         resizeMode={resizeMode}
         tintColor={tintColor}
     />;
@@ -188,49 +198,67 @@ function imageFrame(
     };
 }
 
+const intrinsicPlaceholderSize = 24;
+
 function SizedImage({
-    source, width, height, resizeMode, tintColor,
+    source, width, height, intrinsic, heightLimit, resizeMode, tintColor,
 }: {
     source: ImageSourcePropType;
     width?: DimensionValue;
     height?: DimensionValue;
+    intrinsic: boolean;
+    heightLimit?: number;
     resizeMode: ImageProps['resizeMode'];
     tintColor?: string;
 }) {
     const asset = Image.resolveAssetSource(source);
-    const [aspectRatio, setAspectRatio] = useState(
-        asset?.width && asset.height ? asset.width / asset.height : 1,
-    );
+    const [loadedSize, setLoadedSize] = useState<{ width: number; height: number }>();
+    const [measuredHeight, setMeasuredHeight] = useState<number>();
+    const size = loadedSize ?? asset;
+    const aspectRatio = size?.width && size.height ? size.width / size.height : 1;
+    const preferredHeight = asset?.height || loadedSize?.height || heightLimit || intrinsicPlaceholderSize;
+    const imageHeight = intrinsic ? Math.min(preferredHeight, heightLimit ?? Infinity) : height;
+    // Yoga can calculate the aspect width before reserving height for a caption.
+    // Keep the preferred height so later layouts can still give the image more space.
+    const imageWidth = intrinsic && measuredHeight !== undefined &&
+        typeof imageHeight === 'number' && measuredHeight < imageHeight
+        ? measuredHeight * aspectRatio : width;
     return (
         <Image
             source={source}
             resizeMode={resizeMode}
             tintColor={tintColor}
-            style={[styles.image, imageFrame(width, height, aspectRatio)]}
+            style={[styles.image, imageFrame(imageWidth, imageHeight, aspectRatio), intrinsic && styles.intrinsicImage]}
+            onLayout={intrinsic ? ({ nativeEvent }) => setMeasuredHeight(nativeEvent.layout.height) : undefined}
             onLoad={({ nativeEvent }) => {
                 const size = nativeEvent.source;
-                if (size.width > 0 && size.height > 0) setAspectRatio(size.width / size.height);
+                if (size?.width > 0 && size.height > 0) {
+                    setLoadedSize(previous => previous?.width === size.width && previous.height === size.height
+                        ? previous : { width: size.width, height: size.height });
+                }
             }}
         />
     );
 }
 
 function SystemImage({
-    icon, width, height, fill, color,
+    icon, width, height, intrinsic, fill, color,
 }: {
     icon: MaterialIconsIconName;
     width?: DimensionValue;
     height?: DimensionValue;
+    intrinsic: boolean;
     fill: boolean;
     color?: string;
 }) {
     const [layout, setLayout] = useState<{ width: number; height: number }>();
     const frameWidth = typeof width === 'number' ? width : layout?.width ?? (typeof height === 'number' ? height : 0);
-    const frameHeight = typeof height === 'number' ? height : layout?.height ?? (typeof width === 'number' ? width : 0);
+    const frameHeight = intrinsic ? layout?.height ?? 0
+        : typeof height === 'number' ? height : layout?.height ?? (typeof width === 'number' ? width : 0);
     const size = fill ? Math.max(frameWidth, frameHeight) : Math.min(frameWidth, frameHeight);
     return (
         <View
-            style={[styles.symbol, imageFrame(width, height, 1)]}
+            style={[styles.symbol, imageFrame(width, height, 1), intrinsic && styles.intrinsicImage]}
             onLayout={({ nativeEvent }) => setLayout(nativeEvent.layout)}
         >
             {size > 0 && <MaterialIcons
@@ -246,6 +274,8 @@ function SystemImage({
 
 const styles = StyleSheet.create({
     image: { alignSelf: 'center' },
+    // Let the stack reserve room for siblings such as captions.
+    intrinsicImage: { maxHeight: '100%' },
     symbol: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     nativeSymbol: StyleSheet.absoluteFillObject,
     glyph: { includeFontPadding: false, flexShrink: 0, textAlign: 'center' },
