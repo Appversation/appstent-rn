@@ -239,7 +239,7 @@ private final class Verification {
                hasDecodedVideo(channel: expected.videoChannel, in: bitmap),
                selected ? hasSelectionBorder(in: bitmap) : actionCenter(expected.action, in: bitmap) != nil {
                 try require(events.contains(where: { $0["type"] as? String == "runtimeReady" &&
-                    $0["surfaceId"] as? String == expected.surface && $0["sdkVersion"] as? String == "0.0.8" }),
+                    $0["surfaceId"] as? String == expected.surface && $0["sdkVersion"] as? String == "0.0.9" }),
                     "Missing matching SDK handshake")
                 try require(events.contains(where: { matches($0, "revisionAccepted", expected) }), "Missing revision acceptance")
                 return bitmap

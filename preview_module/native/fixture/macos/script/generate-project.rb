@@ -45,7 +45,7 @@ target.build_configurations.each do |config|
     config.build_settings.merge!(
       'PRODUCT_NAME' => 'AppstentRNPreview',
       'PRODUCT_BUNDLE_IDENTIFIER' => 'com.appversation.AppstentRNPreview',
-      'MARKETING_VERSION' => '0.0.8',
+      'MARKETING_VERSION' => '0.0.9',
       'CURRENT_PROJECT_VERSION' => '1',
       'LD_RUNPATH_SEARCH_PATHS' => '$(inherited) @executable_path/../Frameworks'
     )

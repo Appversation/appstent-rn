@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const sdkPath = require.resolve('@appstent/react-native/package.json');
-assert.equal(require(sdkPath).version, '0.0.8');
+assert.equal(require(sdkPath).version, '0.0.9');
 assert.equal(require('react/package.json').version, '19.1.4');
 const react = require.resolve('react');
 for (const directory of [

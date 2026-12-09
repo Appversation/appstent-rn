@@ -14,14 +14,14 @@ fixture=$(cd "$(dirname "$0")/.." && pwd)
 cd "$fixture"
 
 shell=${APPSTENT_PREVIEW_MODULE:-"$(cd "$fixture/../../.." && pwd)"}
-sdk=${APPSTENT_SDK_ARCHIVE:-"$shell/../dist/sdk/appstent-react-native-0.0.8.tgz"}
+sdk=${APPSTENT_SDK_ARCHIVE:-"$shell/../dist/sdk/appstent-react-native-0.0.9.tgz"}
 mkdir -p build/shell
 cp "$sdk" build/sdk.tgz
-echo "7f694e174ea47b33f935f48eb47f70de07c60baa85def9fd672a01aed750795e  build/sdk.tgz" | shasum -a 256 -c -
+echo "4881e8dd753256afc63eb42d5ab7b1e19781de86008e3a1b3fd122eca4d6fd62  build/sdk.tgz" | shasum -a 256 -c -
 cp "$shell/index.js" build/shell/
 rsync -a --delete "$shell/src/" build/shell/src/
 
-# The immutable 0.0.8 archive declares React 19.1.0. Only this private
+# The immutable 0.0.9 archive declares React 19.1.0. Only this private
 # fixture accepts its older peer declaration and tests it on React 19.1.4.
 npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
 node script/check-runtime.cjs
