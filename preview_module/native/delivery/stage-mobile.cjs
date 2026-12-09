@@ -12,8 +12,8 @@ if (!sdkArchive || !outputDirectory || process.argv.length !== 4) {
 }
 
 const sdkPin = {
-  version: '0.0.9',
-  sha256: '4881e8dd753256afc63eb42d5ab7b1e19781de86008e3a1b3fd122eca4d6fd62',
+  version: '0.0.10',
+  sha256: '86616933ee454aaf7b27823976f472ed6de8b51084eae4ff29f7e8d536f9e019',
   schemaSha256: '59b168a3a50de1ffc52d17c60a86ba70e550433938e3088d33a0194e42ca6962',
 };
 const archive = path.resolve(sdkArchive);
