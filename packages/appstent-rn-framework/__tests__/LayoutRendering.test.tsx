@@ -130,15 +130,21 @@ test('sizes carousel images from the finite height when nested cards have no wid
         ],
     });
     const [intrinsicImage, fixedWidthImage, fixedHeightImage] = root.findAllByType(Image);
+    const imageBox = root.findAllByType(View).find(view => view.props.onLayout);
+    expect(imageBox).toBeDefined();
+    expect(styleOf(imageBox!)).toMatchObject({
+        width: undefined, height: 130, aspectRatio: 1, maxHeight: '100%', flexShrink: 1,
+    });
     expect(styleOf(intrinsicImage)).toMatchObject({
-        width: undefined, height: 130, aspectRatio: 1, maxHeight: '100%',
+        position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
     });
     act(() => intrinsicImage.props.onLoad({ nativeEvent: { source: { width: 300, height: 200 } } }));
-    expect(styleOf(intrinsicImage)).toMatchObject({ width: undefined, height: 130, aspectRatio: 1.5 });
-    act(() => intrinsicImage.props.onLayout({ nativeEvent: { layout: { width: 195, height: 112 } } }));
-    expect(styleOf(intrinsicImage)).toMatchObject({ width: 168, height: 130 });
-    act(() => intrinsicImage.props.onLayout({ nativeEvent: { layout: { width: 168, height: 130 } } }));
-    expect(styleOf(intrinsicImage)).toMatchObject({ width: undefined, height: 130, aspectRatio: 1.5 });
+    expect(styleOf(imageBox!)).toMatchObject({ width: undefined, height: 130, aspectRatio: 1.5 });
+    act(() => imageBox!.props.onLayout({ nativeEvent: { layout: { width: 195, height: 112 } } }));
+    expect(styleOf(imageBox!)).toMatchObject({ width: 168, height: 130 });
+    expect(styleOf(intrinsicImage)).toMatchObject({ width: '100%', height: '100%' });
+    act(() => imageBox!.props.onLayout({ nativeEvent: { layout: { width: 168, height: 130 } } }));
+    expect(styleOf(imageBox!)).toMatchObject({ width: undefined, height: 130, aspectRatio: 1.5 });
     expect(styleOf(fixedWidthImage)).toMatchObject({ width: 80, height: undefined });
     expect(styleOf(fixedHeightImage)).toMatchObject({ width: undefined, height: 48 });
 });

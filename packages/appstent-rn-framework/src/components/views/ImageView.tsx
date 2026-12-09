@@ -223,13 +223,13 @@ function SizedImage({
     const imageWidth = intrinsic && measuredHeight !== undefined &&
         typeof imageHeight === 'number' && measuredHeight < imageHeight
         ? measuredHeight * aspectRatio : width;
-    return (
+    const frame = imageFrame(imageWidth, imageHeight, aspectRatio);
+    const image = (
         <Image
             source={source}
             resizeMode={resizeMode}
             tintColor={tintColor}
-            style={[styles.image, imageFrame(imageWidth, imageHeight, aspectRatio), intrinsic && styles.intrinsicImage]}
-            onLayout={intrinsic ? ({ nativeEvent }) => setMeasuredHeight(nativeEvent.layout.height) : undefined}
+            style={intrinsic ? styles.fillImage : [styles.image, frame]}
             onLoad={({ nativeEvent }) => {
                 const size = nativeEvent.source;
                 if (size?.width > 0 && size.height > 0) {
@@ -238,6 +238,18 @@ function SizedImage({
                 }
             }}
         />
+    );
+    if (!intrinsic) return image;
+
+    // Let Yoga size the box in flow, then paint into its final bounds. The
+    // native image otherwise retains the preferred height when the box shrinks.
+    return (
+        <View
+            style={[styles.image, styles.intrinsicImage, styles.shrinkableImage, frame]}
+            onLayout={({ nativeEvent }) => setMeasuredHeight(nativeEvent.layout.height)}
+        >
+            {image}
+        </View>
     );
 }
 
@@ -276,6 +288,8 @@ const styles = StyleSheet.create({
     image: { alignSelf: 'center' },
     // Let the stack reserve room for siblings such as captions.
     intrinsicImage: { maxHeight: '100%' },
+    shrinkableImage: { flexShrink: 1 },
+    fillImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
     symbol: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     nativeSymbol: StyleSheet.absoluteFillObject,
     glyph: { includeFontPadding: false, flexShrink: 0, textAlign: 'center' },
