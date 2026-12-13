@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { ViewContent } from '../ViewContent';
 import { ContentScopeContext, DocumentProfileContext, useConfiguredContentRequest, useContentScope,
-    useViewContentSnapshot } from '../useViewContent';
+    useViewContentSnapshot, LocalizationContext } from '../useViewContent';
 import type { ContentDocumentResolver, ViewDescriptor } from '../types/ViewContent';
 import { isDescriptor } from '../ViewDescriptor';
 import { Divider } from './views/Divider';
@@ -67,11 +67,13 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     preview,
 }) => {
     const inheritedProfile = useContext(DocumentProfileContext);
+    const inheritedLocalization = useContext(LocalizationContext);
     const viewContent = useMemo(
-        () => descriptor instanceof ViewContent ? descriptor : ViewContent.fromDescriptor(descriptor, inheritedProfile),
-        [descriptor, inheritedProfile]
+        () => descriptor instanceof ViewContent ? descriptor : ViewContent.fromDescriptor(descriptor, inheritedProfile, inheritedLocalization),
+        [descriptor, inheritedProfile, inheritedLocalization]
     );
     const profile = viewContent.documentProfile ?? inheritedProfile;
+    const localization = viewContent.localization ?? inheritedLocalization;
     const { hasContent } = useViewContentSnapshot(viewContent);
     const inheritedPreview = useContext(ContentPreviewContext);
     const documentVersions = preview?.documentVersions;
@@ -122,17 +124,19 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     if (objectTypeStr === 'included') {
         return (
             <ContentPreviewContext.Provider value={preview ?? inheritedPreview}>
-                <DocumentProfileContext.Provider value={profile}>
-                    <ContentDataContext.Provider value={contentData}>
-                        <ContentScopeContext.Provider value={scope}>
-                            <ContentStyleContext.Provider value={style}>
-                                <CustomViewContext.Provider value={provider}>
-                                    <IncludedView viewContent={viewContent} onAction={onAction} tapHandler={tapHandler} />
-                                </CustomViewContext.Provider>
-                            </ContentStyleContext.Provider>
-                        </ContentScopeContext.Provider>
-                    </ContentDataContext.Provider>
-                </DocumentProfileContext.Provider>
+                <LocalizationContext.Provider value={localization}>
+                    <DocumentProfileContext.Provider value={profile}>
+                        <ContentDataContext.Provider value={contentData}>
+                            <ContentScopeContext.Provider value={scope}>
+                                <ContentStyleContext.Provider value={style}>
+                                    <CustomViewContext.Provider value={provider}>
+                                        <IncludedView viewContent={viewContent} onAction={onAction} tapHandler={tapHandler} />
+                                    </CustomViewContext.Provider>
+                                </ContentStyleContext.Provider>
+                            </ContentScopeContext.Provider>
+                        </ContentDataContext.Provider>
+                    </DocumentProfileContext.Provider>
+                </LocalizationContext.Provider>
             </ContentPreviewContext.Provider>
         );
     }
@@ -209,28 +213,30 @@ export const AppstentView: React.FC<AppstentViewProps> = ({
     }
     return (
         <ContentPreviewContext.Provider value={preview ?? inheritedPreview}>
-            <DocumentProfileContext.Provider value={profile}>
-            <ContentDataContext.Provider value={contentData}>
-                <ContentScopeContext.Provider value={scope}>
-                    <ContentStyleContext.Provider value={style}>
-                        <CustomViewContext.Provider value={provider}>
-                            <ContentInteractionContext.Provider value={interaction}>
-                                <StyledContent
-                                    content={viewContent}
-                                    onPress={onPress}
-                                    accessibility={nativeControl && !accessibility.accessibilityElementsHidden ? {} : accessibility}
-                                    independentAccessibility={independentAccessibility}
-                                    enabled={interaction.enabled}
-                                    renderOverlay={overlay => <AppstentView viewContent={overlay} />}
-                                >
-                                    {view}
-                                </StyledContent>
-                            </ContentInteractionContext.Provider>
-                        </CustomViewContext.Provider>
-                    </ContentStyleContext.Provider>
-                </ContentScopeContext.Provider>
-            </ContentDataContext.Provider>
-            </DocumentProfileContext.Provider>
+            <LocalizationContext.Provider value={localization}>
+                <DocumentProfileContext.Provider value={profile}>
+                    <ContentDataContext.Provider value={contentData}>
+                        <ContentScopeContext.Provider value={scope}>
+                            <ContentStyleContext.Provider value={style}>
+                                <CustomViewContext.Provider value={provider}>
+                                    <ContentInteractionContext.Provider value={interaction}>
+                                        <StyledContent
+                                            content={viewContent}
+                                            onPress={onPress}
+                                            accessibility={nativeControl && !accessibility.accessibilityElementsHidden ? {} : accessibility}
+                                            independentAccessibility={independentAccessibility}
+                                            enabled={interaction.enabled}
+                                            renderOverlay={overlay => <AppstentView viewContent={overlay} />}
+                                        >
+                                            {view}
+                                        </StyledContent>
+                                    </ContentInteractionContext.Provider>
+                                </CustomViewContext.Provider>
+                            </ContentStyleContext.Provider>
+                        </ContentScopeContext.Provider>
+                    </ContentDataContext.Provider>
+                </DocumentProfileContext.Provider>
+            </LocalizationContext.Provider>
         </ContentPreviewContext.Provider>
     );
 };

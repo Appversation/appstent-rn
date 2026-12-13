@@ -1,6 +1,8 @@
 export * from './types';
 export * from './utils';
 export * from './ViewContent';
+export { AppstentLocalization, type AppstentStringCatalog } from './Localization';
+export { useAppstentLocalization } from './useViewContent';
 export * from './components/views';
 export { useViewContent } from './useViewContent';
 export type { ContentImageResolver } from './providers/ContentDataContext';

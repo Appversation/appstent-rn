@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { AppstentLocalization } from './Localization';
 import { ViewContent, type ViewContentSnapshot } from './ViewContent';
 import { CacheStatus, type ContentDocumentResolver, type DocumentProfile } from './types/ViewContent';
 
@@ -27,7 +28,29 @@ interface ContentScope {
 }
 
 export const ContentScopeContext = createContext<ContentScope | undefined>(undefined);
+export const LocalizationContext = createContext<AppstentLocalization | undefined>(undefined);
 export const DocumentProfileContext = createContext<DocumentProfile | undefined>(undefined);
+
+/** Load the current environment's catalogs and discard responses from superseded language selections. */
+export function useAppstentLocalization(preferredLocales: readonly string[], refreshVersion = 0) {
+    const request = useConfiguredContentRequest();
+    const selection = JSON.stringify(preferredLocales);
+    const options = useMemo(() => ({ request, selection, refreshVersion }), [request, selection, refreshVersion]);
+    const [loaded, setLoaded] = useState<{
+        options: typeof options;
+        localization?: AppstentLocalization;
+        error?: Error;
+    }>();
+    useEffect(() => {
+        let active = true;
+        void options.request?.loadLocalization(JSON.parse(options.selection)).then(
+            localization => { if (active) setLoaded({ options, localization }); },
+            error => { if (active) setLoaded({ options, error }); },
+        );
+        return () => { active = false; };
+    }, [options]);
+    return loaded?.options === options ? loaded : undefined;
+}
 
 export function useContentScope(
     content: ViewContent | null | undefined,
@@ -53,31 +76,33 @@ export function useContentScope(
 }
 
 /** Load a document in the active SDK configuration and revalidate cached content. */
-export function useViewContent(contentId: string | null | undefined) {
-    const { scope: _scope, ...result } = useScopedViewContent(contentId, useContext(ContentScopeContext));
+export function useViewContent(contentId: string | null | undefined, localization?: AppstentLocalization) {
+    const { scope: _scope, ...result } = useScopedViewContent(contentId, useContext(ContentScopeContext), 'route', undefined, localization);
     return result;
 }
 
 export function useScopedViewContent(
-    contentId: string | null | undefined, parent: ContentScope | undefined, kind: 'include' | 'route' = 'route', origin?: string,
+    contentId: string | null | undefined, parent: ContentScope | undefined, kind: 'include' | 'route' = 'route', origin?: string, explicitLocalization?: AppstentLocalization,
 ) {
     const configuredRequest = useConfiguredContentRequest(!parent);
     const request = parent ? parent.request : configuredRequest;
     const [loaded, setLoaded] = useState<ViewContent | null>(null);
     const resolveDocument = parent?.resolveDocument;
     const profile = useContext(DocumentProfileContext);
+    const inheritedLocalization = useContext(LocalizationContext);
+    const localization = explicitLocalization ?? inheritedLocalization;
     const versions = parent?.documentVersions;
     const version = contentId != null && versions && Object.prototype.hasOwnProperty.call(versions, contentId)
         ? versions[contentId] : 0;
-    const host = useHostDocument(contentId, resolveDocument, profile, kind, origin, version);
+    const host = useHostDocument(contentId, resolveDocument, profile, kind, origin, version, localization);
 
     useEffect(() => {
-        setLoaded(contentId == null || resolveDocument ? null : new ViewContent(contentId, request, profile));
-    }, [contentId, request, resolveDocument, profile]);
+        setLoaded(contentId == null || resolveDocument ? null : new ViewContent(contentId, request, profile, localization));
+    }, [contentId, request, resolveDocument, profile, localization]);
 
     // Hide a previous document immediately when the requested ID or scope changes.
     const matching = loaded?.documentId === contentId && loaded?.requestContext === request &&
-        loaded?.documentProfile === profile;
+        loaded?.documentProfile === profile && loaded?.localization === localization;
     const content = resolveDocument ? host.viewContent : matching ? loaded : null;
     const snapshot = useViewContentSnapshot(content);
     const scope = useContentScope(content, parent, resolveDocument && host.viewContent ? contentId ?? undefined : undefined);
@@ -98,10 +123,10 @@ export function useScopedViewContent(
 
 function useHostDocument(
     identifier: string | null | undefined, resolveDocument: ContentDocumentResolver | undefined,
-    profile: DocumentProfile | undefined, kind: 'include' | 'route', origin: string | undefined, version: number,
+    profile: DocumentProfile | undefined, kind: 'include' | 'route', origin: string | undefined, version: number, localization?: AppstentLocalization,
 ) {
     const request = useMemo(() => identifier == null || !resolveDocument ? null
-        : { identifier, resolveDocument, profile, kind, origin, version }, [identifier, resolveDocument, profile, kind, origin, version]);
+        : { identifier, resolveDocument, profile, kind, origin, version, localization }, [identifier, resolveDocument, profile, kind, origin, version, localization]);
     const activeLoad = useRef<{ request: NonNullable<typeof request>; refresh: () => Promise<void> } | null>(null);
     const [loading, setLoading] = useState<typeof request>(null);
     const [result, setResult] = useState<{
@@ -118,7 +143,7 @@ function useHostDocument(
             try {
                 const document = await active.resolveDocument(active.identifier, { kind: active.kind, signal, ...(active.origin === undefined ? {} : { origin: active.origin }) });
                 if (signal.aborted) return;
-                const viewContent = document == null ? null : ViewContent.fromDescriptor(document, active.profile);
+                const viewContent = document == null ? null : ViewContent.fromDescriptor(document, active.profile, active.localization);
                 if (viewContent && !viewContent.type) throw new Error('Invalid host document.');
                 setResult({ request: active, viewContent, error: null });
             } catch (error) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { AccessibilityInfo, Animated, Linking, Modal, Text, TouchableOpacity } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppstentView, ViewContent, type AppstentViewProps } from '../src';
+import { AppstentLocalization, AppstentView, ViewContent, type AppstentViewProps } from '../src';
 import { entranceMotion } from '../src/components/EntranceMotion';
 import { StyledContent } from '../src/components/StyledContent';
 import { ViewContentCache } from '../src/cache/ViewContentCache';
@@ -140,6 +140,31 @@ test('combines control behavior, custom context and accessibility semantics', as
         ['linkAction', undefined], ['saveAction', { origin: 'menu' }],
         ['disclosureLabelAction', undefined], ['customAction', undefined],
     ]);
+});
+
+test('passes localized link labels and hints to the native accessibility props', async () => {
+    const label = 'فتح تفاصيل الطلب';
+    const hint = 'يعرض محتويات الطلب';
+    const localization = new AppstentLocalization({
+        sourceLocale: 'en',
+        preferredLocales: ['ar'],
+        catalogs: [{
+            catalogVersion: 1,
+            locale: 'ar',
+            strings: { 'checkout.label': label, 'checkout.hint': hint },
+        }],
+    });
+    const viewContent = ViewContent.fromDescriptor({
+        type: 'link',
+        text: 'التفاصيل',
+        url: 'https://example.test',
+        accessibilityLabel: '{{checkout.label}}',
+        accessibilityHint: '{{checkout.hint}}',
+    }, 'ios', localization);
+    await render({ viewContent });
+    const link = root.root.findAllByType(TouchableOpacity)
+        .find(node => node.props.accessibilityRole === 'link');
+    expect(link?.props).toMatchObject({ accessibilityLabel: label, accessibilityHint: hint });
 });
 
 test('advances the actual pager from initial selection and the latest swipe', async () => {

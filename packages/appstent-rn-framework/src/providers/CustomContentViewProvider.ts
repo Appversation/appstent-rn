@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { ViewContent } from '../ViewContent';
-import { DocumentProfileContext } from '../useViewContent';
+import { DocumentProfileContext, LocalizationContext } from '../useViewContent';
 import { isDescriptor } from '../ViewDescriptor';
 import type { ViewDescriptor } from '../types/ViewContent';
 import { ContentInteractionContext, authoredAction, type ContentActionHandler, type ContentInteraction }
@@ -95,7 +95,7 @@ export function inferredLabel(
             content.get<string>('previewText') ?? content.get<string>('text') ?? content.get<string>('title');
         if (label) return [label];
         const children = content.getArray<ViewDescriptor>('views').filter(isDescriptor)
-            .map(child => ViewContent.fromDescriptor(child, content.documentProfile))
+            .map(child => ViewContent.fromDescriptor(child, content.documentProfile, content.localization))
             .filter(child => !child.get('tapHandlerName') && !nativeContentControls.has(child.type));
         return [inferredLabel(children, dataProvider, provider, dimensions)].filter(Boolean);
     });
@@ -107,7 +107,8 @@ export function useControlLabel(labels: (ViewContent | ViewDescriptor)[], intera
     const { dataProvider } = useContext(ContentDataContext);
     const dimensions = useWindowDimensions();
     const profile = useContext(DocumentProfileContext);
-    const contents = labels.map(label => label instanceof ViewContent ? label : ViewContent.fromDescriptor(label, profile));
+    const localization = useContext(LocalizationContext);
+    const contents = labels.map(label => label instanceof ViewContent ? label : ViewContent.fromDescriptor(label, profile, localization));
     return {
         label: inferredLabel(contents, dataProvider, provider, dimensions),
         identifier: contents.length === 1 ? contents[0].get<string>('accessibilityIdentifier') : undefined,

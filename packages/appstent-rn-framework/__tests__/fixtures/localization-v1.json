@@ -1,0 +1,204 @@
+{
+  "sourceLocale": "en",
+  "catalogs": [
+    { "catalogVersion": 1, "locale": "en", "strings": {
+      "checkout.heading": "Checkout",
+      "checkout.subtitle": "Review your order",
+      "checkout.wrapper": "Included heading",
+      "checkout.platform": "Apple checkout",
+      "checkout.literal": "{{checkout.heading}}",
+      "checkout.blankSource": "",
+      "checkout.signoff": "  Thank you!  "
+    } },
+    { "catalogVersion": 1, "locale": "fr-CA", "strings": {
+      "checkout.heading": "Passer la commande",
+      "checkout.subtitle": " "
+    } },
+    { "catalogVersion": 1, "locale": "fr", "strings": {
+      "checkout.heading": "Commander",
+      "checkout.subtitle": "Vérifiez votre commande",
+      "checkout.wrapper": "Titre inclus",
+      "checkout.platform": "Commander sur Apple"
+    } },
+    { "catalogVersion": 1, "locale": "de", "strings": {
+      "checkout.heading": "Zur Kasse",
+      "checkout.subtitle": "Bestellung prüfen"
+    } },
+    { "catalogVersion": 1, "locale": "zh-Hant", "strings": {
+      "checkout.heading": "結帳"
+    } },
+    { "catalogVersion": 1, "locale": "zh", "strings": {
+      "checkout.heading": "结账"
+    } }
+  ],
+  "lookupCases": [
+    {
+      "name": "normalized exact region",
+      "preferences": [" FR_ca "],
+      "candidates": ["fr-CA", "fr", "en"],
+      "authored": "{{checkout.heading}}",
+      "expected": { "value": "Passer la commande", "locale": "fr-CA" }
+    },
+    {
+      "name": "blank regional value falls back per field",
+      "preferences": ["fr-CA", "de-DE"],
+      "candidates": ["fr-CA", "fr", "de-DE", "de", "en"],
+      "authored": "{{checkout.subtitle}}",
+      "expected": { "value": "Vérifiez votre commande", "locale": "fr" }
+    },
+    {
+      "name": "script parent wins over generic language",
+      "preferences": ["zh_hant_tw-u-nu-hanidec", "zh-Hant", "zh"],
+      "candidates": ["zh-Hant-TW", "zh-Hant", "zh", "en"],
+      "authored": "{{checkout.heading}}",
+      "expected": { "value": "結帳", "locale": "zh-Hant" }
+    },
+    {
+      "name": "next valid preference after an unavailable language",
+      "preferences": ["x-internal", "?", "es-MX", "de-DE"],
+      "candidates": ["es-MX", "es", "de-DE", "de", "en"],
+      "authored": "{{checkout.heading}}",
+      "expected": { "value": "Zur Kasse", "locale": "de" }
+    },
+    {
+      "name": "variants truncate before regions and language",
+      "preferences": ["SL-IT-nEDis-extra-X-team", "es-419"],
+      "candidates": ["sl-IT-nedis-extra", "sl-IT-nedis", "sl-IT", "sl", "es-419", "es", "en"],
+      "authored": "{{checkout.heading}}",
+      "expected": { "value": "Checkout", "locale": "en" }
+    },
+    {
+      "name": "explicit source locale keeps its preference order",
+      "preferences": ["en-US", "fr"],
+      "candidates": ["en-US", "en", "fr"],
+      "authored": "{{checkout.heading}}",
+      "expected": { "value": "Checkout", "locale": "en" }
+    },
+    {
+      "name": "missing key returns an empty string",
+      "preferences": ["fr"],
+      "candidates": ["fr", "en"],
+      "authored": "{{checkout.unknown}}",
+      "expected": { "value": "", "locale": null, "missingKey": "checkout.unknown" }
+    },
+    {
+      "name": "lookup is case-sensitive",
+      "preferences": [],
+      "candidates": ["en"],
+      "authored": "{{checkout.Heading}}",
+      "expected": { "value": "", "locale": null, "missingKey": "checkout.Heading" }
+    },
+    {
+      "name": "old static copy",
+      "preferences": ["fr"],
+      "candidates": ["fr", "en"],
+      "authored": "Checkout",
+      "expected": { "value": "Checkout", "locale": null }
+    },
+    {
+      "name": "interpolation stays literal",
+      "preferences": ["fr"],
+      "candidates": ["fr", "en"],
+      "authored": "Go to {{checkout.heading}}",
+      "expected": { "value": "Go to {{checkout.heading}}", "locale": null }
+    },
+    {
+      "name": "whole-value references do not permit a final newline",
+      "preferences": [],
+      "candidates": ["en"],
+      "authored": "{{checkout.heading}}\n",
+      "expected": { "value": "{{checkout.heading}}\n", "locale": null }
+    },
+    {
+      "name": "one substitution only",
+      "preferences": ["fr"],
+      "candidates": ["fr", "en"],
+      "authored": "{{checkout.literal}}",
+      "expected": { "value": "{{checkout.heading}}", "locale": "en" }
+    },
+    {
+      "name": "nonblank values preserve surrounding whitespace",
+      "preferences": [],
+      "candidates": ["en"],
+      "authored": "{{checkout.signoff}}",
+      "expected": { "value": "  Thank you!  ", "locale": "en" }
+    }
+  ],
+  "documentCases": [
+    {
+      "name": "platform-specific text and opaque fields",
+      "preferences": ["fr"],
+      "document": {
+        "type": "text",
+        "text": "{{checkout.heading}}",
+        "ios:text": "{{checkout.platform}}",
+        "tapHandlerName": "{{checkout.heading}}",
+        "tapHandlerData": { "text": "{{checkout.heading}}" }
+      },
+      "expected": {
+        "ios": { "text": "Commander sur Apple", "tapHandlerName": "{{checkout.heading}}", "tapHandlerData": { "text": "{{checkout.heading}}" } },
+        "android": { "text": "Commander", "tapHandlerName": "{{checkout.heading}}", "tapHandlerData": { "text": "{{checkout.heading}}" } }
+      }
+    },
+    {
+      "name": "include wrapper and platform override retain precedence",
+      "preferences": ["fr"],
+      "document": {
+        "type": "included",
+        "source": "fixtures/checkout",
+        "text": "{{checkout.wrapper}}",
+        "ios:text": "{{checkout.platform}}"
+      },
+      "includes": {
+        "fixtures/checkout": { "type": "text", "text": "{{checkout.heading}}" }
+      },
+      "expected": {
+        "ios": { "type": "text", "text": "Commander sur Apple" },
+        "android": { "type": "text", "text": "Titre inclus" }
+      }
+    },
+    {
+      "name": "preview and provider strings retain their authored values",
+      "preferences": ["fr"],
+      "document": {
+        "type": "text",
+        "text": "{{checkout.heading}}",
+        "previewText": "Sample",
+        "dynamicText": "checkout.provider"
+      },
+      "expected": {
+        "ios": { "text": "Commander", "previewText": "Sample", "dynamicText": "checkout.provider" },
+        "android": { "text": "Commander", "previewText": "Sample", "dynamicText": "checkout.provider" }
+      }
+    }
+  ],
+  "authorCases": [
+    {
+      "name": "missing source on an inactive platform shows a warning",
+      "document": { "type": "text", "text": "Checkout", "ios:text": "{{checkout.unknown}}" },
+      "expected": [{ "code": "missing-source-key", "severity": "warning", "path": "/ios:text", "key": "checkout.unknown" }]
+    },
+    {
+      "name": "blank source shows a warning",
+      "document": { "type": "text", "text": "{{checkout.blankSource}}" },
+      "expected": [{ "code": "blank-source-string", "severity": "warning", "path": "/text", "key": "checkout.blankSource" }]
+    },
+    {
+      "name": "non-source blank reports fallback for preview locale",
+      "previewLocale": "fr-CA",
+      "document": { "type": "text", "text": "{{checkout.subtitle}}" },
+      "expected": [{ "code": "blank-translation", "severity": "warning", "path": "/text", "key": "checkout.subtitle", "locale": "fr-CA", "fallbackLocale": "fr" }]
+    },
+    {
+      "name": "route is an opaque field",
+      "document": { "type": "navigationLink", "route": "{{checkout.heading}}" },
+      "expected": [{ "code": "unsupported-string-field", "severity": "warning", "path": "/route", "key": "checkout.heading" }]
+    },
+    {
+      "name": "accessibility field depends on selected SDK",
+      "sdk": "flutter",
+      "document": { "type": "text", "text": "Checkout", "accessibilityLabel": "{{checkout.heading}}" },
+      "expected": [{ "code": "unsupported-string-field", "severity": "warning", "path": "/accessibilityLabel", "key": "checkout.heading", "sdk": "flutter" }]
+    }
+  ]
+}

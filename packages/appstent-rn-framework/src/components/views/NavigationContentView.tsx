@@ -70,7 +70,8 @@ export const NavigationContentView: React.FC<NavigationContentViewProps> = ({ vi
                         )}
                     </Stack.Screen>
                     <Stack.Screen name={contentDestinationScreen} options={({ route }) => ({
-                        title: route.params.title ?? barTitle,
+                        title: route.params.title === undefined ? barTitle
+                            : viewContent.localization?.lookup(route.params.title).value ?? route.params.title,
                     })}>
                         {({ route }) => (
                             <Destination destination={route.params}

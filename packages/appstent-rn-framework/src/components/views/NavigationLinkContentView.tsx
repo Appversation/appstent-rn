@@ -2,6 +2,7 @@ import React, { useContext } from 'react';
 import { TouchableOpacity, StyleSheet, View } from 'react-native';
 import { StackActions } from '@react-navigation/native';
 import type { ViewContent } from '../../ViewContent';
+import { readDescriptorProperty } from '../../ViewDescriptor';
 import type { ViewDescriptor } from '../../types/ViewContent';
 import { contentAccessibility, useContentInteraction } from '../../providers/ContentInteractionContext';
 import { previewPath } from '../ContentPreview';
@@ -41,7 +42,7 @@ export const NavigationLinkContentView: React.FC<NavigationLinkContentViewProps>
                 route: custom ? undefined : route,
                 origin: previewPath(viewContent),
                 custom: custom ? viewContent.descriptor : undefined,
-                title: viewContent.get('barTitle'),
+                title: readDescriptorProperty<string>(viewContent.descriptor, 'barTitle', undefined, viewContent.documentProfile),
             }));
             return;
         }

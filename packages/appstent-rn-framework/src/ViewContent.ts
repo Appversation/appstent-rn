@@ -11,6 +11,8 @@ import { Sha256 } from "@aws-crypto/sha256-js";
 
 import { ViewContentCache } from "./cache/ViewContentCache";
 import { decodeViewDescriptor, isDescriptor, readDescriptorProperty } from "./ViewDescriptor";
+import { AppstentLocalization, isLocalizedField } from "./Localization";
+import { RemoteLocalization } from "./RemoteLocalization";
 import type { DesignTokenDocument } from "./providers/ContentStyleContext";
 
 export { ViewDescriptorError, type ViewDescriptorIssue } from "./ViewDescriptor";
@@ -64,6 +66,7 @@ interface ContentRequestContext {
     readonly automaticallyLoadDesignTokens: boolean;
     fetchDocument(contentId: string, environment: string): Promise<Response>;
     loadDesignTokens(): Promise<DesignTokenDocument | null>;
+    loadLocalization(preferredLocales: readonly string[], onMissingKey?: (key: string) => void): Promise<AppstentLocalization>;
 }
 
 const initialSnapshot: ViewContentSnapshot = {
@@ -111,11 +114,14 @@ export class ViewContent {
             this.requestContext.automaticallyLoadDesignTokens === automaticallyLoadDesignTokens) return;
 
         let tokenLoad: Promise<DesignTokenDocument | null> | undefined;
+        const remoteLocalization = new RemoteLocalization(cacheScope, contentEnvironment,
+            path => request.fetchDocument(path, contentEnvironment));
         const request: ContentRequestContext = {
             basePath,
             contentEnvironment,
             cacheScope,
             automaticallyLoadDesignTokens,
+            loadLocalization: (locales, onMissingKey) => remoteLocalization.load(locales, onMissingKey),
             fetchDocument: (contentId, environment) => fetch(basePath + contentId, {
                 method: 'GET',
                 headers: {
@@ -141,6 +147,13 @@ export class ViewContent {
     /** Fetch the current environment's active token document and report request failures to the caller. */
     static async fetchActiveDesignTokens(): Promise<ActiveDesignTokens> {
         return this.requestDesignTokens(this.configuredRequest());
+    }
+
+    /** Load only the published catalogs in the active locale chain. Call again to refresh. */
+    static async loadLocalization(
+        preferredLocales: readonly string[], onMissingKey?: (key: string) => void,
+    ): Promise<AppstentLocalization> {
+        return this.configuredRequest().loadLocalization(preferredLocales, onMissingKey);
     }
 
     private static async requestDesignTokens(request: ContentRequestContext): Promise<ActiveDesignTokens> {
@@ -196,6 +209,7 @@ export class ViewContent {
     constructor(
         content: string | ViewDescriptor, requestContext = ViewContent.getRequestContext(),
         readonly documentProfile?: DocumentProfile,
+        readonly localization?: AppstentLocalization,
     ) {
         if (typeof content === 'string') {
             this.documentId = content;
@@ -208,8 +222,8 @@ export class ViewContent {
     }
 
     /** Create loaded content from an inline descriptor. */
-    static fromDescriptor(descriptor: unknown, profile?: DocumentProfile): ViewContent {
-        return new ViewContent(isDescriptor(descriptor) ? descriptor : {}, undefined, profile);
+    static fromDescriptor(descriptor: unknown, profile?: DocumentProfile, localization?: AppstentLocalization): ViewContent {
+        return new ViewContent(isDescriptor(descriptor) ? descriptor : {}, undefined, profile, localization);
     }
 
     /** Read the complete decoded descriptor, including custom payload fields. */
@@ -225,6 +239,7 @@ export class ViewContent {
         });
         return ViewContent.fromDescriptor(
             { ...this.viewDescriptor, ...Object.fromEntries(overrides) }, this.documentProfile ?? wrapper.documentProfile,
+            this.localization ?? wrapper.localization,
         );
     }
 
@@ -328,7 +343,11 @@ export class ViewContent {
 
     /** Read a nested entry using the same authored platform rules as this document. */
     getFromDescriptor<T>(descriptor: ViewDescriptor, key: string, legacyKey?: string): T | undefined {
-        return readDescriptorProperty<T>(descriptor, key, legacyKey, this.documentProfile);
+        const value = readDescriptorProperty<T>(descriptor, key, legacyKey, this.documentProfile);
+        if (!this.localization || typeof value !== 'string') return value;
+        const owner = readDescriptorProperty<string>(this.viewDescriptor, 'type', undefined, this.documentProfile);
+        return isLocalizedField(owner ?? '', key, descriptor !== this.viewDescriptor)
+            ? this.localization.lookup(value).value as T : value;
     }
 
     getArray<T>(key: string): T[] {

@@ -4,10 +4,33 @@ import Video from 'react-native-video';
 import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppstentView, ViewContent } from '../src';
+import { AppstentLocalization, AppstentView, ViewContent } from '../src';
 import { ViewContentCache } from '../src/cache/ViewContentCache';
 import navigation from './fixtures/navigation.json';
 import actions from './fixtures/actions-accessibility.json';
+
+test('late included content cannot restore the previous locale', async () => {
+    const catalogs = [
+        { catalogVersion: 1 as const, locale: 'en', strings: { 'home.heading': 'Home' } },
+        { catalogVersion: 1 as const, locale: 'fr', strings: { 'home.heading': 'Accueil' } },
+    ];
+    const loading: Array<(document: { type: string; text: string }) => void> = [];
+    const resolveDocument = jest.fn(() => new Promise<{ type: string; text: string }>(resolve => loading.push(resolve)));
+    const document = { type: 'included', source: 'home' };
+    const root = (locale: string) => (
+        <AppstentView resolveDocument={resolveDocument} viewContent={ViewContent.fromDescriptor(document, 'ios',
+            new AppstentLocalization({ sourceLocale: 'en', preferredLocales: [locale], catalogs }))} />
+    );
+    let renderer!: ReactTestRenderer;
+    await act(async () => { renderer = create(root('en')); });
+    await act(async () => { renderer.update(root('fr')); });
+    expect(loading).toHaveLength(2);
+    await act(async () => { loading[1]({ type: 'text', text: '{{home.heading}}' }); });
+    await act(async () => { loading[0]({ type: 'text', text: 'Old request' }); });
+    expect(renderer.root.findAllByType(Text).some(node => node.props.children === 'Accueil')).toBe(true);
+    expect(renderer.root.findAllByType(Text).some(node => node.props.children === 'Old request')).toBe(false);
+    await act(async () => { renderer.unmount(); });
+});
 
 jest.mock('@react-native-async-storage/async-storage', () =>
     require('@react-native-async-storage/async-storage/jest/async-storage-mock')
