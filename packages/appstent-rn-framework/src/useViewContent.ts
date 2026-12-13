@@ -31,25 +31,29 @@ export const ContentScopeContext = createContext<ContentScope | undefined>(undef
 export const LocalizationContext = createContext<AppstentLocalization | undefined>(undefined);
 export const DocumentProfileContext = createContext<DocumentProfile | undefined>(undefined);
 
+interface LocalizationLoadResult {
+    localization?: AppstentLocalization;
+    error?: Error;
+}
+
 /** Load the current environment's catalogs and discard responses from superseded language selections. */
-export function useAppstentLocalization(preferredLocales: readonly string[], refreshVersion = 0) {
+export function useAppstentLocalization(preferredLocales: readonly string[], refreshVersion = 0): LocalizationLoadResult | undefined {
     const request = useConfiguredContentRequest();
     const selection = JSON.stringify(preferredLocales);
     const options = useMemo(() => ({ request, selection, refreshVersion }), [request, selection, refreshVersion]);
     const [loaded, setLoaded] = useState<{
         options: typeof options;
-        localization?: AppstentLocalization;
-        error?: Error;
+        result: LocalizationLoadResult;
     }>();
     useEffect(() => {
         let active = true;
         void options.request?.loadLocalization(JSON.parse(options.selection)).then(
-            localization => { if (active) setLoaded({ options, localization }); },
-            error => { if (active) setLoaded({ options, error }); },
+            localization => { if (active) setLoaded({ options, result: { localization } }); },
+            error => { if (active) setLoaded({ options, result: { error } }); },
         );
         return () => { active = false; };
     }, [options]);
-    return loaded?.options === options ? loaded : undefined;
+    return loaded?.options === options ? loaded.result : undefined;
 }
 
 export function useContentScope(
